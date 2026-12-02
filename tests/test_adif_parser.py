@@ -270,6 +270,27 @@ class AdifParserTests(unittest.TestCase):
         self.assertEqual(waipa_callsign_candidates("YB9U"), {"PA", "PP", "PS", "PT"})
         self.assertEqual(waipa_callsign_candidates("YB9ZFZ"), {"BA"})
 
+    def test_waipa_grid_resolver_matches_look4sat_grid_fixtures(self):
+        resolver = WaipaGridResolver()
+        self.assertEqual(resolver.province("OI33KS"), "JK")
+        self.assertEqual(resolver.province("OI71OI"), "BA")
+        self.assertEqual(resolver.province("OI52EE"), "YO")
+        self.assertEqual(resolver.province("PI59PC"), "PD")
+        self.assertEqual(resolver.province("PI79AD"), "PB")
+        self.assertEqual(resolver.province("NJ75PN"), "AC")
+        self.assertEqual(resolver.province("OI71OI42"), "BA")
+        self.assertEqual(resolver.province("PI59PC55"), "PD")
+        self.assertEqual(resolver.province("PI79AD55"), "PB")
+        self.assertIsNone(resolver.province("PI59PCZZ"))
+        self.assertIsNone(resolver.province("OI71"))
+        self.assertEqual(resolver.province("PI59"), "PD")
+        self.assertIsNone(resolver.province("PI79"))
+        self.assertIsNone(resolver.province("OJ82"))
+        self.assertIsNone(resolver.province("XXXX"))
+        self.assertIsNone(resolver.province("OI71O"))
+        self.assertIsNone(resolver.province("OI71ZZ"))
+        self.assertEqual(resolver.province("oi71oi"), "BA")
+
     def test_waipa_boundary_asset_has_38_current_provinces(self):
         resolver = WaipaGridResolver()
         self.assertEqual(len(resolver.regions), 38)
