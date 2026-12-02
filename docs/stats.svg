@@ -1,10 +1,10 @@
-<svg xmlns="http://www.w3.org/2000/svg" width="1200" height="610" viewBox="0 0 1200 610">
-<rect width="1200" height="610" rx="28" fill="#080f1d"/>
-<rect x="12" y="12" width="1176" height="586" rx="28" fill="#0f1b2f" stroke="#2b415e" stroke-width="2"/>
+<svg xmlns="http://www.w3.org/2000/svg" width="1200" height="762" viewBox="0 0 1200 762">
+<rect width="1200" height="762" rx="28" fill="#080f1d"/>
+<rect x="12" y="12" width="1176" height="738" rx="28" fill="#0f1b2f" stroke="#2b415e" stroke-width="2"/>
 <text x="48" y="75" font-family="DejaVu Sans,Arial,sans-serif" font-size="43" font-weight="700" fill="#f1f7ff">BA7OPF</text>
 <text x="50" y="105" font-family="DejaVu Sans,Arial,sans-serif" font-size="17" fill="#81b1e0">AMATEUR RADIO · LoTW CONFIRMED</text>
 <text x="835" y="58" font-family="DejaVu Sans,Arial,sans-serif" font-size="15" font-weight="700" fill="#7d95b3">LAST UPDATED</text>
-<text x="835" y="87" font-family="DejaVu Sans,Arial,sans-serif" font-size="16" fill="#dee8f5">2026-12-02 12:06 CST</text>
+<text x="835" y="87" font-family="DejaVu Sans,Arial,sans-serif" font-size="16" fill="#dee8f5">2026-12-02 13:01 CST</text>
 <text x="48" y="142" font-family="DejaVu Sans,Arial,sans-serif" font-size="16" font-weight="700" fill="#f2c269">SATELLITE</text>
 <rect x="48" y="151" width="268" height="94" rx="16" fill="#162740" stroke="#2b4260"/>
 <text x="68" y="200" font-family="DejaVu Sans,Arial,sans-serif" font-size="36" font-weight="700" fill="#f7faff">14</text>
@@ -38,5 +38,21 @@
 <rect x="800" y="455" width="352" height="94" rx="16" fill="#162740" stroke="#2b4260"/>
 <text x="820" y="504" font-family="DejaVu Sans,Arial,sans-serif" font-size="36" font-weight="700" fill="#f7faff">655</text>
 <text x="821" y="532" font-family="DejaVu Sans,Arial,sans-serif" font-size="15" font-weight="700" fill="#8eaecd">TOTAL QSOs</text>
-<text x="50" y="585" font-family="DejaVu Sans,Arial,sans-serif" font-size="13" fill="#7d95b3">LoTW CONFIRMED ONLY · SATELLITE QSOs COUNTED SEPARATELY</text>
+<text x="48" y="598" font-family="DejaVu Sans,Arial,sans-serif" font-size="16" font-weight="700" fill="#f2c269">QSOs BY MODE</text>
+<rect x="48" y="607" width="208" height="94" rx="16" fill="#162740" stroke="#2b4260"/>
+<text x="68" y="656" font-family="DejaVu Sans,Arial,sans-serif" font-size="36" font-weight="700" fill="#f7faff">492</text>
+<text x="69" y="684" font-family="DejaVu Sans,Arial,sans-serif" font-size="15" font-weight="700" fill="#8eaecd">SAT FM</text>
+<rect x="272" y="607" width="208" height="94" rx="16" fill="#162740" stroke="#2b4260"/>
+<text x="292" y="656" font-family="DejaVu Sans,Arial,sans-serif" font-size="36" font-weight="700" fill="#f7faff">141</text>
+<text x="293" y="684" font-family="DejaVu Sans,Arial,sans-serif" font-size="15" font-weight="700" fill="#8eaecd">SAT CW</text>
+<rect x="496" y="607" width="208" height="94" rx="16" fill="#162740" stroke="#2b4260"/>
+<text x="516" y="656" font-family="DejaVu Sans,Arial,sans-serif" font-size="36" font-weight="700" fill="#f7faff">1</text>
+<text x="517" y="684" font-family="DejaVu Sans,Arial,sans-serif" font-size="15" font-weight="700" fill="#8eaecd">FM</text>
+<rect x="720" y="607" width="208" height="94" rx="16" fill="#162740" stroke="#2b4260"/>
+<text x="740" y="656" font-family="DejaVu Sans,Arial,sans-serif" font-size="36" font-weight="700" fill="#f7faff">14</text>
+<text x="741" y="684" font-family="DejaVu Sans,Arial,sans-serif" font-size="15" font-weight="700" fill="#8eaecd">CW</text>
+<rect x="944" y="607" width="208" height="94" rx="16" fill="#162740" stroke="#2b4260"/>
+<text x="964" y="656" font-family="DejaVu Sans,Arial,sans-serif" font-size="36" font-weight="700" fill="#f7faff">6</text>
+<text x="965" y="684" font-family="DejaVu Sans,Arial,sans-serif" font-size="15" font-weight="700" fill="#8eaecd">DIG</text>
+<text x="50" y="737" font-family="DejaVu Sans,Arial,sans-serif" font-size="13" fill="#7d95b3">LoTW CONFIRMED ONLY · FM / CW / DIG EXCLUDE SATELLITE QSOs</text>
 </svg>

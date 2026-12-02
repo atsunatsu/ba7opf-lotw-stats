@@ -1,8 +1,8 @@
 {
   "station_callsign": "BA7OPF",
   "source": "LoTW",
-  "generated_at_utc": "2026-12-02T04:06:39Z",
-  "generated_at_local": "2026-12-02 12:06 CST",
+  "generated_at_utc": "2026-12-02T05:01:13Z",
+  "generated_at_local": "2026-12-02 13:01 CST",
   "sat_dxcc": 14,
   "sat_vucc": 223,
   "sat_iota": 19,
@@ -17,6 +17,12 @@
   "total_dxcc": 16,
   "total_iota": 20,
   "total_qsos": 655,
+  "sat_fm_qsos": 492,
+  "sat_cw_qsos": 141,
+  "fm_qsos": 1,
+  "cw_qsos": 14,
+  "dig_qsos": 6,
+  "other_mode_qsos": 1,
   "sat_dxcc_entities": [
     "103",
     "137",
