@@ -1,23 +1,25 @@
-# BA7OPF LoTW Statistics
+# LoTW Statistics Badge
 
-Automatically download LoTW-confirmed QSOs, calculate satellite and regional-award statistics, and publish a QRZ-ready badge.
+Generate a personal amateur-radio statistics badge from your **LoTW-confirmed QSOs**. Fork this repository, add your own LoTW credentials as GitHub Actions secrets, set your callsign, and the workflow will update your badge every day.
 
-## Badge contents
+Each operator should use their **own fork**. Your credentials, statistics, and generated badge then remain separate from everyone else's.
 
-The generated badge contains fifteen metrics in four sections:
+## What the badge shows
+
+The badge is generated as PNG and SVG, with an aggregate JSON file:
 
 ### Satellite
 - **SAT DXCC** — unique, non-deleted DXCC entities among confirmed satellite QSOs.
 - **SAT VUCC** — unique four-character Maidenhead grids among confirmed satellite QSOs.
 - **SAT IOTA** — unique IOTA references among confirmed satellite QSOs.
-- **SAT QSOs** — unique confirmed QSOs marked with a satellite name or satellite propagation mode.
+- **SAT QSOs** — unique confirmed QSOs identified as satellite contacts.
 
 ### Satellite regional awards
-- **WAPC** — confirmed satellite contacts with Chinese provincial-level regions, Hong Kong, Macao and Taiwan; shown as worked/34.
-- **WAJA** — confirmed satellite contacts with Japanese prefectures; shown as worked/47.
-- **WAIPA** — confirmed satellite contacts with Indonesian provinces, resolved with the Look4Sat award logic; shown as worked/38.
+- **WAPC** — worked regions / 34.
+- **WAJA** — worked prefectures / 47.
+- **WAIPA** — worked provinces / 38.
 
-All three regional award counters exclude terrestrial/HF non-satellite contacts. The denominators are the fixed Look4Sat award-map targets, not the operator's all-band totals.
+These three counters include satellite QSOs only. WAIPA uses the 38-province boundary data and resolution logic adapted from Look4Sat. They are contact-coverage summaries, not official award-credit claims.
 
 ### All bands
 - **Total DXCC** — unique, non-deleted DXCC entities across all confirmed QSOs.
@@ -25,89 +27,111 @@ All three regional award counters exclude terrestrial/HF non-satellite contacts.
 - **Total QSOs** — unique LoTW-confirmed QSOs for the configured station callsign.
 
 ### QSOs by mode
-- **SAT FM** and **SAT CW** — confirmed satellite QSOs using FM or CW respectively.
-- **FM**, **CW**, **DIG** — confirmed non-satellite QSOs using FM, CW or digital data modes respectively.
-- Digital QSOs use the LoTW DATA mode group when available, with MODE/SUBMODE/APP_LOTW_MODE fallbacks (e.g. FT8, FT4, RTTY). Digital voice is not automatically treated as data.
-- Other modes, including SSB and satellite digital contacts, remain in the overall totals but not in these five tiles. The JSON includes an other_mode_qsos count so the five displayed categories plus that remainder equal total_qsos.
+- **SAT FM** and **SAT CW** — satellite QSOs using FM and CW.
+- **FM**, **CW**, and **DIG** — non-satellite QSOs using FM, CW, and digital data modes.
+- Digital mode uses LoTW's DATA mode group where available, with MODE/SUBMODE fallbacks such as FT8, FT4, and RTTY.
+- Other modes (for example SSB and satellite digital contacts) remain in total QSO counts but are not included in these five mode tiles. Their number is available as `other_mode_qsos` in the JSON.
 
-These are LoTW-confirmed contact summaries, not a statement that ARRL/JARL/IIHG has granted an award or award credit. WAIPA uses the 38-province boundary set in Look4Sat; the count represents mapped contact coverage, not official IIHG award approval.
+All counters are based on LoTW-confirmed records. They do not imply that ARRL, JARL, or IIHG has approved an award application.
 
-## Regional award calculation
+## Quick start: set up your own badge
 
-LoTW ADIF is the input data source. It is **not** treated as a ready-made regional-award result. The WAPC, WAJA and WAIPA counters follow the corresponding rules in Look4Sat's AwardCalculator.
+### 1. Fork this repository
 
-- **WAPC**: classify the other station by DXCC entity. Mainland China requires a valid STATE province code; Hong Kong, Macao and Taiwan count as their own regions. No province is guessed from a callsign or grid.
-- **WAJA**: the other station must be Japan and must provide a two-digit STATE prefecture code.
-- **WAIPA**: use the same resolution sequence as Look4Sat:
-  1. Confirm the Indonesian DXCC entity. If DXCC is missing, use Look4Sat's entity-level callsign-prefix fallback. An explicit non-Indonesian DXCC is rejected.
-  2. Apply a user-confirmed manual province override for this QSO, if one is supplied.
-  3. Use a valid Indonesian STATE province code.
-  4. Check the contacted station's six/eight-character Maidenhead locators against the 38-province polygons. Border-crossing candidates remain ambiguous.
-  5. Use a province-specific IOTA group when the precise-grid candidate set has at most one province, or when the IOTA province is among the precise-grid candidates.
-  6. Check the contacted station's four-character GRIDSQUARE/VUCC_GRIDS (the Look4Sat worked-grid map keys), never the operator's own MY_* grids. A square is credited only when the polygon logic identifies one province.
-  7. Use the IIHG callsign-allocation table only as a final fallback. Portable/special calls are excluded, overlapping allocations are not guessed, and a callsign never overrides a multi-province geographic result.
+Click **Fork** at the top of this GitHub page. Keep the fork public if you want to display the image on QRZ without authentication.
 
-The implementation ports/adapts Look4Sat's AwardCalculator, WaipaGridResolver, WaipaIotaLookup and WaipaCallsignLookup. Duplicate rows for the same QSO are grouped using the same stable QSO fingerprint as Look4Sat; their opposite-station worked grids are combined before WAIPA resolution. An ambiguous or unresolvable QSO does not add a province.
+Use your fork for your own station. Do not put several operators' credentials into one fork.
 
-The badge counts only satellite QSOs for all three regional awards. No independent HF-only filter is applied to WAIPA. The LoTW ADIF record supplies the QSO metadata; Look4Sat's resolver determines the province.
+> Important: a new fork initially copies the example `docs/stats.png`, `docs/stats.svg`, and `docs/stats.json` from the upstream repository. Run your first successful update before using the image URL, so your badge is replaced with your own statistics.
 
-### Manual WAIPA assignments
+### 2. Enable GitHub Actions
 
-Look4Sat supports manual province assignments for unresolved QSOs. LoTW ADIF does not contain those app-local decisions, so they cannot be inferred from the ADIF download. To carry them into this badge, provide a JSON object mapping the exact Look4Sat QSO fingerprint to a province code as the optional repository secret WAIPA_MANUAL_OVERRIDES_JSON. If this secret is absent, the badge uses automatic resolution only.
+In your fork:
+1. Open the **Actions** tab and enable workflows if GitHub asks you to.
+2. Open **Settings → Actions → General**.
+3. Under **Workflow permissions**, select **Read and write permissions**, then save.
 
-## Published files
+The workflow needs write access so it can commit the generated badge files to your fork.
 
-- **docs/stats.png** — image for QRZ Biography.
-- **docs/stats.svg** — scalable version of the badge.
-- **docs/stats.json** — aggregate counts and region/grid identifiers.
-- **docs/index.html** — public landing page.
+### 3. Add your LoTW credentials as repository secrets
 
-Only aggregate counts and identifiers are published. The downloaded ADIF response is processed in memory and is never saved to the repository. Individual callsigns, QSO dates/times, frequencies and raw ADIF records are not published.
+Open **Settings → Secrets and variables → Actions → New repository secret** and add:
 
-## One-time setup
+| Secret name | Value |
+|---|---|
+| `LOTW_USERNAME` | Your LoTW login username (this may differ from your callsign). |
+| `LOTW_PASSWORD` | Your LoTW password. |
 
-1. Open **Settings → Secrets and variables → Actions**.
-2. Add these **repository secrets**:
-   - **LOTW_USERNAME** — your LoTW login name. It may not be the same as your primary callsign.
-   - **LOTW_PASSWORD** — your LoTW password.
-   - **WAIPA_MANUAL_OVERRIDES_JSON** — optional; only needed if you want to import manual province assignments from Look4Sat.
-3. Add this **repository variable**:
-   - **STATION_CALLSIGN** — BA7OPF
-4. Open **Actions → Update LoTW statistics → Run workflow** for the first update.
+Never put your LoTW password in source code, README files, issues, or commits.
 
-Never put your LoTW password or private account data in a file, issue, commit, or chat message.
+### 4. Add your station settings as repository variables
+
+Open **Settings → Secrets and variables → Actions → Variables → New repository variable** and add:
+
+| Variable name | Required | Value |
+|---|---:|---|
+| `STATION_CALLSIGN` | Yes | The callsign used for your LoTW QSOs, for example `N0CALL`. |
+| `DISPLAY_TIMEZONE` | No | An IANA time zone for the badge timestamp, for example `UTC`, `Asia/Shanghai`, or `America/New_York`. Defaults to UTC. |
+
+The station callsign is not assumed from the LoTW username. Enter the callsign that should be queried from LoTW.
+
+### 5. Run the first update
+
+1. Open **Actions → Update LoTW statistics**.
+2. Select **Run workflow** on the default branch.
+3. Wait for the run to finish successfully.
+4. Open `docs/stats.png` and confirm that the badge shows your callsign and statistics.
+
+The workflow runs the unit tests before contacting LoTW. If credentials or configuration are missing, it stops without replacing the existing badge.
+
+### Optional: import manual WAIPA assignments
+
+If you maintain manual WAIPA province assignments in Look4Sat, they are not included in LoTW ADIF. You can optionally add the `WAIPA_MANUAL_OVERRIDES_JSON` repository secret containing a JSON object that maps Look4Sat QSO fingerprints to province codes. If you do not configure it, WAIPA uses automatic resolution only.
 
 ## Automatic updates
 
-The workflow runs daily at **10:00 UTC (18:00 China Standard Time)**. It also refreshes the badge after code/configuration changes on main. GitHub may start scheduled workflows later than the exact cron time. You can also run the workflow manually.
+After setup, GitHub Actions downloads the latest LoTW confirmations and updates the badge **daily at 00:00 UTC**. GitHub may start scheduled workflows a little later than the scheduled time. You can also run the workflow manually at any time.
 
-## QRZ Biography
+## Add the badge to QRZ
 
-After the first successful workflow run, use this image URL:
+After your first successful update, replace `OWNER` and `REPOSITORY` with your GitHub username and fork name:
 
-https://raw.githubusercontent.com/atsunatsu/ba7opf-lotw-stats/main/docs/stats.png
+```html
+<img src="https://raw.githubusercontent.com/OWNER/REPOSITORY/main/docs/stats.png"
+     alt="Your callsign LoTW statistics"
+     width="900">
+```
 
-If the QRZ editor accepts BBCode:
+If your QRZ editor accepts BBCode:
 
-[img]https://raw.githubusercontent.com/atsunatsu/ba7opf-lotw-stats/main/docs/stats.png[/img]
+```text
+[img]https://raw.githubusercontent.com/OWNER/REPOSITORY/main/docs/stats.png[/img]
+```
 
-The image is updated in place after each successful run.
+You can use the SVG instead by changing `stats.png` to `stats.svg`. The image URL stays the same; each successful update replaces the image in your fork.
 
-## Counting and data limitations
+## Files and privacy
 
-- Satellite QSOs are recognized when SAT_NAME is present or PROP_MODE is SAT/SATELLITE. If a satellite QSO was uploaded without either field, LoTW cannot reliably identify it as a satellite QSO.
-- VUCC grids are reduced to four-character Maidenhead squares for the badge. This is a contact summary, not band-specific official VUCC award credit.
-- WAPC and WAJA require the relevant STATE data, as in Look4Sat. Missing province/prefecture metadata is not guessed from the grid or callsign.
-- WAIPA uses the contacted station's locator/IOTA metadata, never the operator's own MY_* location. If LoTW did not return those fields, some contacts may remain unresolved.
-- The WAIPA boundary map contains 38 provinces. This is the map-based Look4Sat counter, not an official IIHG award-credit determination.
-- A manually assigned WAIPA province is not present in LoTW ADIF. It must be supplied separately through the optional secret described above.
+- `docs/stats.png` — QRZ-ready badge.
+- `docs/stats.svg` — scalable badge.
+- `docs/stats.json` — aggregate counts and award/grid identifiers.
+- `docs/index.html` — optional GitHub Pages landing page.
 
-## Data source and licensing
+The workflow processes the downloaded ADIF response in memory. It does not commit the raw ADIF, individual QSO records, contacted callsigns, QSO dates/times, or frequencies. The public badge and JSON contain aggregate statistics and the configured station callsign. Anyone using a public fork should assume those aggregate results are public.
 
-The project uses the ARRL LoTW ADIF query service:
+Your LoTW credentials are stored as GitHub Actions repository secrets and are not included in the repository. Each fork owner must enter their own credentials.
 
-https://lotw.arrl.org/lotw-help/developer-query-qsos-qsls/
+## Counting rules and limitations
 
-WAIPA polygons and resolver logic are adapted from Look4Sat. See data/README.md and LICENSE for attribution and license information.
+- A satellite QSO is identified when `SAT_NAME` is present or `PROP_MODE` is `SAT`/`SATELLITE`. If neither field is present in LoTW's returned record, it cannot reliably be identified as satellite.
+- VUCC is a contact summary of unique four-character Maidenhead squares, not band-specific official VUCC credit.
+- WAPC and WAJA require the relevant `STATE` field. Missing province/prefecture information is not guessed from a grid or callsign.
+- WAIPA follows the Look4Sat-style resolution sequence using the contacted station's locator, IOTA, province and callsign-allocation data. Ambiguous contacts are not forced into a province.
+- LoTW may not return all grid, IOTA, satellite, or mode fields for every QSO. Missing metadata can reduce the corresponding counts.
+- The regional award totals (34, 47, and 38) are fixed coverage denominators used by this badge, not a statement of award eligibility.
 
-WAIPA diagnostics in docs/stats.json retain aggregate all-band per-province and unresolved Indonesian QSO counts, plus satellite-only counts for comparison. The badge and top-level regional lists/counts use satellite contacts only. No individual contact records are published.
+## Data source, attribution, and license
+
+- LoTW ADIF query service: https://lotw.arrl.org/lotw-help/developer-query-qsos-qsls/
+- WAIPA boundary data and resolver logic are adapted from [Look4Sat](https://github.com/atsunatsu/Look4Sat). See [data/README.md](data/README.md) for attribution.
+- This project is distributed under the GNU General Public License v3.0; see [LICENSE](LICENSE).

@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Build BA7OPF's public LoTW award statistics without storing raw ADIF."""
+"""Build a public LoTW statistics badge without storing raw ADIF."""
 
 from __future__ import annotations
 
@@ -10,7 +10,7 @@ import re
 import sys
 from datetime import datetime, timezone
 from pathlib import Path
-from zoneinfo import ZoneInfo
+from zoneinfo import ZoneInfo, ZoneInfoNotFoundError
 
 import requests
 from PIL import Image, ImageDraw, ImageFont
@@ -224,18 +224,38 @@ def parse_adif(data: str) -> tuple[dict[str, str], list[dict[str, str]]]:
     return header, records
 
 
+def station_callsign_from_env() -> str:
+    """Read the station callsign from the repository Actions variable."""
+    station_call = os.environ.get("STATION_CALLSIGN", "").strip().upper()
+    if not station_call:
+        raise RuntimeError(
+            "Missing repository variable: configure STATION_CALLSIGN with your LoTW station callsign."
+        )
+    return station_call
+
+
+def display_timezone_from_env() -> str:
+    """Read an IANA time-zone name; use UTC when the optional variable is absent."""
+    timezone_name = os.environ.get("DISPLAY_TIMEZONE", "UTC").strip() or "UTC"
+    try:
+        ZoneInfo(timezone_name)
+    except (ZoneInfoNotFoundError, ValueError):
+        raise RuntimeError(
+            f"Invalid DISPLAY_TIMEZONE '{timezone_name}'. Use an IANA time-zone name, such as UTC or Asia/Shanghai."
+        ) from None
+    return timezone_name
+
+
 def download_confirmed_adif() -> str:
     """Download confirmed QSO/QSL records for the configured station callsign."""
     username = os.environ.get("LOTW_USERNAME", "").strip()
     password = os.environ.get("LOTW_PASSWORD", "")
-    station_call = os.environ.get("STATION_CALLSIGN", "BA7OPF").strip().upper()
+    station_call = station_callsign_from_env()
 
     if not username or not password:
         raise RuntimeError(
             "Missing repository secrets: configure LOTW_USERNAME and LOTW_PASSWORD."
         )
-    if not station_call:
-        raise RuntimeError("STATION_CALLSIGN is empty.")
 
     params = {
         "login": username,
@@ -252,7 +272,7 @@ def download_confirmed_adif() -> str:
         response = requests.get(
             LOTW_REPORT_URL,
             params=params,
-            headers={"User-Agent": "BA7OPF-LoTW-Stats/2.0"},
+            headers={"User-Agent": "LoTW-Statistics-Badge/1.0"},
             timeout=(20, 120),
         )
     except requests.RequestException:
@@ -854,8 +874,9 @@ def summarize_records(
     now: datetime | None = None,
     waipa_resolver: WaipaGridResolver | None = None,
     waipa_manual_overrides: dict[str, str] | None = None,
+    display_timezone: str = "UTC",
 ) -> dict:
-    """Calculate the ten displayed metrics from unique LoTW-confirmed QSOs."""
+    """Calculate badge metrics from unique LoTW-confirmed QSOs."""
     unique_records: dict[tuple[str, ...], dict[str, str]] = {}
     eligible_records: list[dict[str, str]] = []
     for record in records:
@@ -939,7 +960,7 @@ def summarize_records(
     if now_utc.tzinfo is None:
         now_utc = now_utc.replace(tzinfo=timezone.utc)
     now_utc = now_utc.astimezone(timezone.utc)
-    now_local = now_utc.astimezone(ZoneInfo("Asia/Shanghai"))
+    now_local = now_utc.astimezone(ZoneInfo(display_timezone))
 
     return {
         "station_callsign": station_call.upper(),
@@ -1161,15 +1182,20 @@ def write_outputs(stats: dict) -> None:
 
 
 def main() -> int:
-    station_call = os.environ.get("STATION_CALLSIGN", "BA7OPF").strip().upper() or "BA7OPF"
     try:
+        station_call = station_callsign_from_env()
+        display_timezone = display_timezone_from_env()
         adif = download_confirmed_adif()
         header, records = parse_adif(adif)
-        stats = summarize_records(records, station_call)
+        stats = summarize_records(
+            records,
+            station_call,
+            display_timezone=display_timezone,
+        )
 
         write_outputs(stats)
         print(
-            "Updated BA7OPF LoTW badge: "
+            f"Updated {station_call} LoTW badge: " 
             f"SAT DXCC/VUCC/IOTA/QSOs = {stats['sat_dxcc']}/"
             f"{stats['sat_vucc']}/{stats['sat_iota']}/{stats['sat_qsos']}; "
             f"WAPC/WAJA/WAIPA = {stats['wapc']}/{stats['waja']}/{stats['waipa']}; "

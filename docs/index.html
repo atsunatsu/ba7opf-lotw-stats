@@ -3,8 +3,8 @@
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
-  <title>BA7OPF — LoTW Statistics</title>
-  <meta name="description" content="Automatically updated LoTW-confirmed amateur radio statistics for BA7OPF.">
+  <title>LoTW Statistics Badge</title>
+  <meta name="description" content="Automatically updated amateur radio statistics from LoTW-confirmed QSOs.">
   <style>
     :root { color-scheme: dark; font-family: system-ui, sans-serif; background: #0b1220; color: #e5edf8; }
     body { max-width: 980px; margin: 48px auto; padding: 0 20px; }
@@ -14,9 +14,26 @@
   </style>
 </head>
 <body>
-  <h1>BA7OPF — LoTW Statistics</h1>
-  <img src="stats.png" alt="BA7OPF LoTW confirmed QSO statistics">
-  <p>Statistics are generated from LoTW confirmations and refreshed automatically each day.</p>
+  <h1>LoTW Statistics Badge</h1>
+  <p id="station">Loading station statistics…</p>
+  <img src="stats.png" alt="LoTW-confirmed amateur radio statistics badge">
+  <p>Statistics are generated from LoTW confirmations and refreshed automatically every day.</p>
   <p><a href="stats.json">View aggregate statistics (JSON)</a></p>
+  <script>
+    fetch("stats.json")
+      .then(response => {
+        if (!response.ok) throw new Error("Statistics are not available yet.");
+        return response.json();
+      })
+      .then(stats => {
+        document.getElementById("station").textContent =
+          stats.station_callsign + " · Last updated " + stats.generated_at_utc;
+        document.title = stats.station_callsign + " — LoTW Statistics";
+      })
+      .catch(() => {
+        document.getElementById("station").textContent =
+          "Run the GitHub Actions workflow to generate your first badge.";
+      });
+  </script>
 </body>
 </html>

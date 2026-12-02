@@ -2,7 +2,6 @@ name: Update LoTW statistics
 
 on:
   push:
-    branches: [main]
     paths:
       - "src/**"
       - "data/**"
@@ -44,10 +43,13 @@ jobs:
           LOTW_USERNAME: ${{ secrets.LOTW_USERNAME }}
           LOTW_PASSWORD: ${{ secrets.LOTW_PASSWORD }}
           STATION_CALLSIGN: ${{ vars.STATION_CALLSIGN }}
+          DISPLAY_TIMEZONE: ${{ vars.DISPLAY_TIMEZONE }}
           WAIPA_MANUAL_OVERRIDES_JSON: ${{ secrets.WAIPA_MANUAL_OVERRIDES_JSON }}
         run: python src/lotw_stats.py
 
       - name: Commit updated public statistics
+        env:
+          TARGET_BRANCH: ${{ github.ref_name }}
         run: |
           git config user.name "github-actions[bot]"
           git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
@@ -59,15 +61,18 @@ jobs:
 
           git commit -m "Update LoTW statistics"
 
-          # A source/documentation commit may land while LoTW is downloading.
-          # Rebase the generated badge commit onto the latest main before push.
+          # Rebase onto the latest branch in case another update landed during the download.
           for attempt in 1 2 3; do
-            git fetch origin main
-            git rebase origin/main
-            if git push origin HEAD:main; then
+            git fetch origin "$TARGET_BRANCH"
+            if ! git rebase "origin/$TARGET_BRANCH"; then
+              git rebase --abort || true
+              echo "Could not rebase generated statistics onto $TARGET_BRANCH." >&2
+              exit 1
+            fi
+            if git push origin "HEAD:$TARGET_BRANCH"; then
               exit 0
             fi
-            echo "Push attempt $attempt failed; retrying after fetching main."
+            echo "Push attempt $attempt failed; retrying after fetching $TARGET_BRANCH."
           done
 
           echo "Could not push updated statistics after three attempts." >&2

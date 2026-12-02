@@ -1,5 +1,7 @@
+import os
 import unittest
 from datetime import datetime, timezone
+from unittest.mock import patch
 from pathlib import Path
 from tempfile import TemporaryDirectory
 
@@ -11,6 +13,8 @@ from src.lotw_stats import (
     qso_mode_metrics,
     render_png,
     render_svg,
+    station_callsign_from_env,
+    display_timezone_from_env,
     waipa_callsign_candidates,
     waipa_qso_key,
 )
@@ -93,6 +97,7 @@ class AdifParserTests(unittest.TestCase):
             "BA7OPF",
             now=datetime(2026, 12, 2, 10, 0, tzinfo=timezone.utc),
             waipa_resolver=WaipaGridResolver(),
+            display_timezone="Asia/Shanghai",
         )
         self.assertEqual(stats["sat_dxcc"], 1)
         self.assertEqual(stats["sat_vucc"], 2)
@@ -106,6 +111,22 @@ class AdifParserTests(unittest.TestCase):
         self.assertEqual(stats["total_qsos"], 4)
         self.assertEqual(stats["generated_at_local"], "2026-12-02 18:00 CST")
         self.assertEqual(stats["waipa_provinces"], [])
+
+    def test_station_callsign_is_required_and_normalized(self):
+        with patch.dict(os.environ, {"STATION_CALLSIGN": " n0call "}, clear=True):
+            self.assertEqual(station_callsign_from_env(), "N0CALL")
+        with patch.dict(os.environ, {}, clear=True):
+            with self.assertRaisesRegex(RuntimeError, "STATION_CALLSIGN"):
+                station_callsign_from_env()
+
+    def test_display_timezone_defaults_to_utc_and_accepts_iana_zone(self):
+        with patch.dict(os.environ, {}, clear=True):
+            self.assertEqual(display_timezone_from_env(), "UTC")
+        with patch.dict(os.environ, {"DISPLAY_TIMEZONE": "America/New_York"}, clear=True):
+            self.assertEqual(display_timezone_from_env(), "America/New_York")
+        with patch.dict(os.environ, {"DISPLAY_TIMEZONE": "Not/A_Real_Zone"}, clear=True):
+            with self.assertRaisesRegex(RuntimeError, "DISPLAY_TIMEZONE"):
+                display_timezone_from_env()
 
     def test_filters_records_for_other_station_callsign(self):
         _, records = parse_adif(SAMPLE_ADIF)
