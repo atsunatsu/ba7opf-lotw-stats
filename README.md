@@ -102,6 +102,8 @@ After your first successful update, replace `OWNER` and `REPOSITORY` with your G
      width="900">
 ```
 
+Replace `main` with your fork's default branch name if it is different.
+
 If your QRZ editor accepts BBCode:
 
 ```text
