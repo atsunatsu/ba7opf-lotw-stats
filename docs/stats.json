@@ -1,0 +1,29 @@
+{
+  "station_callsign": "BA7OPF",
+  "source": "LoTW",
+  "generated_at_utc": "2026-12-02T03:28:49Z",
+  "generated_at_local": "2026-12-02 11:28 CST",
+  "confirmed_qsos": 655,
+  "dxcc_entities": 16,
+  "dxcc_entities_including_deleted": 16,
+  "vucc_grids": 228,
+  "iota_islands": 20,
+  "satellite_qsos": 633,
+  "satellite_count": 10,
+  "satellites": [
+    "AO-123",
+    "ARISS",
+    "FO-29",
+    "IO-86",
+    "PO-101",
+    "RS-44",
+    "RS95S",
+    "SO-124",
+    "SO-125",
+    "SO-50"
+  ],
+  "satellite_grids": 223,
+  "first_qso_date": "20250912",
+  "last_qso_date": "20261201",
+  "last_qsl_date": "20261201"
+}
