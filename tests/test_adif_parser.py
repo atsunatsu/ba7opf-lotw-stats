@@ -2,11 +2,35 @@ import unittest
 from datetime import datetime, timezone
 
 from src.lotw_stats import (
+    GridRegionResolver,
+    WAJA_DATA_PATH,
+    WAPC_DATA_PATH,
     WaipaGridResolver,
     parse_adif,
     summarize_records,
     waipa_callsign_candidates,
 )
+
+
+def locator_from_coordinates(lon, lat):
+    lon += 180.0
+    lat += 90.0
+    field_lon = int(lon // 20)
+    field_lat = int(lat // 10)
+    lon_remainder = lon - field_lon * 20
+    lat_remainder = lat - field_lat * 10
+    square_lon = int(lon_remainder // 2)
+    square_lat = int(lat_remainder)
+    subsquare_lon = int(((lon_remainder - square_lon * 2) / 2) * 24)
+    subsquare_lat = int((lat_remainder - square_lat) * 24)
+    return (
+        chr(ord("A") + field_lon)
+        + chr(ord("A") + field_lat)
+        + str(square_lon)
+        + str(square_lat)
+        + chr(ord("A") + min(23, subsquare_lon))
+        + chr(ord("A") + min(23, subsquare_lat))
+    )
 
 
 def adif_field(name, value):
@@ -98,6 +122,43 @@ class AdifParserTests(unittest.TestCase):
         self.assertEqual(stats["total_qsos"], 1)
         self.assertEqual(stats["total_dxcc"], 0)
 
+
+    def test_wapc_and_waja_resolve_from_loTW_grids(self):
+        wapc_resolver = GridRegionResolver(WAPC_DATA_PATH)
+        waja_resolver = GridRegionResolver(WAJA_DATA_PATH)
+        guangdong = wapc_resolver.region_by_code["GD"]
+        tokyo = waja_resolver.region_by_code["10"]
+        guangdong_grid = locator_from_coordinates(
+            guangdong["label_lon"], guangdong["label_lat"]
+        )
+        tokyo_grid = locator_from_coordinates(
+            tokyo["label_lon"], tokyo["label_lat"]
+        )
+        records = [
+            {
+                "STATION_CALLSIGN": "BA7OPF",
+                "CALL": "BA1ABC",
+                "QSO_DATE": "20261201",
+                "TIME_ON": "123456",
+                "BAND": "20M",
+                "QSL_RCVD": "Y",
+                "DXCC": "318",
+                "GRIDSQUARE": guangdong_grid,
+            },
+            {
+                "STATION_CALLSIGN": "BA7OPF",
+                "CALL": "JA1ABC",
+                "QSO_DATE": "20261201",
+                "TIME_ON": "130000",
+                "BAND": "20M",
+                "QSL_RCVD": "Y",
+                "DXCC": "339",
+                "GRIDSQUARE": tokyo_grid,
+            },
+        ]
+        stats = summarize_records(records, "BA7OPF")
+        self.assertEqual(stats["wapc"], 1)
+        self.assertEqual(stats["waja"], 1)
 
     def test_waipa_excludes_vhf_satellite_contacts(self):
         records = [{
