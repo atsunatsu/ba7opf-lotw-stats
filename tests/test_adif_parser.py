@@ -222,10 +222,53 @@ class AdifParserTests(unittest.TestCase):
         )
         self.assertEqual(stats["waipa_provinces"], ["AC"])
 
+    def test_waipa_entity_fallback_uses_prefix_only_when_dxcc_is_missing(self):
+        records = [
+            {
+                "STATION_CALLSIGN": "BA7OPF", "CALL": "YB6ABC",
+                "QSO_DATE": "20261201", "TIME_ON": "123456",
+                "BAND": "20M", "MODE": "SSB", "QSL_RCVD": "Y",
+            },
+            {
+                "STATION_CALLSIGN": "BA7OPF", "CALL": "YB6ABC",
+                "QSO_DATE": "20261201", "TIME_ON": "130000",
+                "BAND": "20M", "MODE": "SSB", "QSL_RCVD": "Y", "DXCC": "291",
+            },
+        ]
+        stats = summarize_records(records, "BA7OPF")
+        self.assertEqual(stats["waipa_provinces"], ["AC"])
+
+    def test_waipa_combines_duplicate_qso_worked_grids_before_resolving(self):
+        resolver = WaipaGridResolver()
+        central_sulawesi = resolver.region_by_code["ST"]
+        maluku = resolver.region_by_code["MA"]
+        st_grid = locator_from_coordinates(
+            central_sulawesi["label_lon"], central_sulawesi["label_lat"]
+        )
+        ma_grid = locator_from_coordinates(maluku["label_lon"], maluku["label_lat"])
+        common = {
+            "STATION_CALLSIGN": "BA7OPF",
+            "CALL": "YB6A",  # Unique home allocation must not override two-region geography.
+            "QSO_DATE": "20261201",
+            "TIME_ON": "123456",
+            "BAND": "20M",
+            "MODE": "SSB",
+            "QSL_RCVD": "Y",
+            "DXCC": "327",
+        }
+        records = [
+            {**common, "MY_GRIDSQUARE": st_grid},
+            {**common, "MY_GRIDSQUARE": ma_grid},
+        ]
+        stats = summarize_records(records, "BA7OPF")
+        self.assertEqual(stats["total_qsos"], 1)
+        self.assertEqual(stats["waipa"], 0)
+
     def test_waipa_callsign_fallback_is_conservative(self):
         self.assertEqual(waipa_callsign_candidates("YB6A"), {"AC"})
         self.assertEqual(waipa_callsign_candidates("YB6A/P"), set())
         self.assertEqual(waipa_callsign_candidates("YB9U"), {"PA", "PP", "PS", "PT"})
+        self.assertEqual(waipa_callsign_candidates("YB9ZFZ"), {"BA"})
 
     def test_waipa_boundary_asset_has_38_current_provinces(self):
         resolver = WaipaGridResolver()
