@@ -31,11 +31,11 @@ LoTW ADIF is the input data source. It is **not** treated as a ready-made region
 - **WAPC**: classify the other station by DXCC entity. Mainland China requires a valid STATE province code; Hong Kong, Macao and Taiwan count as their own regions. No province is guessed from a callsign or grid.
 - **WAJA**: the other station must be Japan and must provide a two-digit STATE prefecture code.
 - **WAIPA**: use the same resolution sequence as Look4Sat:
-  1. A user-confirmed manual province override for this QSO.
-  2. Confirm the Indonesian DXCC entity. If DXCC is missing, use Look4Sat's entity-level callsign-prefix fallback. An explicit non-Indonesian DXCC is rejected.
+  1. Confirm the Indonesian DXCC entity. If DXCC is missing, use Look4Sat's entity-level callsign-prefix fallback. An explicit non-Indonesian DXCC is rejected.
+  2. Apply a user-confirmed manual province override for this QSO, if one is supplied.
   3. Use a valid Indonesian STATE province code.
   4. Check the contacted station's six/eight-character Maidenhead locators against the 38-province polygons. Border-crossing candidates remain ambiguous.
-  5. Use a province-specific IOTA group only when it is compatible with the precise-grid candidates.
+  5. Use a province-specific IOTA group when the precise-grid candidate set has at most one province, or when the IOTA province is among the precise-grid candidates.
   6. Check four-character grids from both sides: the contacted station's GRIDSQUARE/VUCC_GRIDS, plus the operator's MY_GRIDSQUARE/MY_VUCC_GRIDS worked-grid set. A square is credited only when the polygon logic identifies one province.
   7. Use the IIHG callsign-allocation table only as a final fallback. Portable/special calls are excluded, overlapping allocations are not guessed, and a callsign never overrides a multi-province geographic result.
 
