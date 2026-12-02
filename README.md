@@ -14,8 +14,8 @@ The generated badge contains exactly ten metrics in three sections:
 
 ### Regional awards
 - **WAPC** — confirmed Chinese provincial-level regions: 31 mainland province-level units plus Hong Kong, Macao and Taiwan.
-- **WAJA** — confirmed Japanese prefectures, using LoTW STATE codes 01–47.
-- **WAIPA** — confirmed Indonesian provinces, using the current 38-province Look4Sat boundary set.
+- **WAJA** — confirmed Japanese prefectures.
+- **WAIPA** — confirmed Indonesian provinces. Only HF contacts (160M–10M) count, following the IIHG award's HF-only rule.
 
 ### All bands
 - **Total DXCC** — unique, non-deleted DXCC entities across all confirmed QSOs.
@@ -23,6 +23,17 @@ The generated badge contains exactly ten metrics in three sections:
 - **Total QSOs** — unique LoTW-confirmed QSOs for the configured station callsign.
 
 All numbers are LoTW-confirmed-contact counts, not a statement that ARRL/JARL/IIHG has granted an award or award credit. The WAIPA counter uses the current 38-province map in Look4Sat; the IIHG award page has historically listed 37 provinces, so do not interpret this counter as an official IIHG award result.
+
+## Regional location resolution
+
+LoTW's QSL-detail response reports the contacted station's DXCC and, when supplied by that station, GRIDSQUARE, VUCC_GRIDS and IOTA. The LoTW STATE field is documented for US states and Canadian provinces; it should not be expected to contain Chinese province codes or Japanese prefecture numbers.
+
+Therefore:
+- **WAPC**: DXCC identifies China/Hong Kong/Macao/Taiwan. For mainland China, the contacted station's Maidenhead locator is intersected with the offline 34-region map.
+- **WAJA**: the contacted station's Maidenhead locator is intersected with the offline 47-prefecture map.
+- **WAIPA**: uses a valid province code if available, then precise locator polygons, a province-specific IOTA reference, a unique four-character locator intersection, and finally a unique non-portable IIHG callsign allocation.
+
+For all polygon-based regional counts, ambiguous grid squares are not credited. If the other station did not upload a grid square, the region cannot be determined from LoTW and is not guessed. This can make the displayed regional totals lower than the true worked totals.
 
 ## Published files
 
@@ -47,7 +58,7 @@ Never put your LoTW password in a file, issue, commit, or chat message.
 
 ## Automatic updates
 
-The workflow runs daily at **10:00 UTC (18:00 China Standard Time)**. GitHub may start scheduled workflows later than the exact cron time. You can also run the workflow manually.
+The workflow runs daily at **10:00 UTC (18:00 China Standard Time)**. It also refreshes the badge after code/configuration changes on main. GitHub may start scheduled workflows later than the exact cron time. You can also run the workflow manually.
 
 ## QRZ Biography
 
@@ -63,18 +74,18 @@ The image is updated in place after each successful run.
 
 ## Counting and data limitations
 
-- LoTW's QSL-detail response must contain the contacted station's DXCC, STATE, GRIDSQUARE/VUCC_GRIDS, IOTA and satellite metadata for the corresponding metric to be counted.
 - Satellite QSOs are recognized when SAT_NAME is present or PROP_MODE is SAT/SATELLITE. If a satellite QSO was uploaded without either field, LoTW cannot reliably identify it as a satellite QSO.
 - VUCC grids are reduced to four-character Maidenhead squares for the badge. This is a contact summary, not band-specific official VUCC award credit.
-- WAPC uses LoTW STATE codes for China and DXCC entity IDs for Hong Kong, Macao and Taiwan.
-- WAJA uses the Japanese prefecture number in LoTW STATE. If the other station did not provide it, the prefecture is not guessed from the callsign.
-- WAIPA follows the IIHG HF-only rule: only records on 160M through 10M are eligible; VHF/UHF and satellite QSOs are excluded. Province resolution uses this precedence: LoTW STATE; precise six/eight-character grid location against the offline province polygons; an unambiguous province-specific IOTA group; a unique four-character grid intersection; and finally a unique non-portable IIHG callsign allocation. Ambiguous locations are not credited.
-- WAIPA polygon data is adapted from the Look4Sat award map. Its underlying 38-province boundary dataset is attributed in data/README.md.
+- WAPC counts only the 34 region codes represented by the Look4Sat award map.
+- WAJA counts the 47 prefecture codes represented by the Look4Sat award map.
+- WAIPA uses the current 38-province Look4Sat boundary set. IIHG's published award rules have historically listed 37 provinces; the badge is a map-based contact count, not an official award-credit determination.
+- WAIPA follows the IIHG HF-only band rule. VHF/UHF and satellite QSOs do not count toward WAIPA.
+- The official LoTW QSL-detail response includes location fields only when the contacted station supplied them in its LoTW station location. Missing grid, IOTA or satellite metadata cannot be reconstructed.
 
-## Data source
+## Data source and licensing
 
 The project uses the ARRL LoTW ADIF query service:
 
 https://lotw.arrl.org/lotw-help/developer-query-qsos-qsls/
 
-The query requests confirmed QSL records, QSL station details and own-station details. The script validates the ADIF record count before generating any public output.
+The polygon and WAIPA resolver components are adapted from the Look4Sat project. See data/README.md and LICENSE for attribution and license information.
