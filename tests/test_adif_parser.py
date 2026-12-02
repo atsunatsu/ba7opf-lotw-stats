@@ -98,6 +98,24 @@ class AdifParserTests(unittest.TestCase):
         self.assertEqual(stats["total_qsos"], 1)
         self.assertEqual(stats["total_dxcc"], 0)
 
+
+    def test_waipa_excludes_vhf_satellite_contacts(self):
+        records = [{
+            "STATION_CALLSIGN": "BA7OPF",
+            "CALL": "YB6ABC",
+            "QSO_DATE": "20261201",
+            "TIME_ON": "123456",
+            "BAND": "2M",
+            "QSL_RCVD": "Y",
+            "DXCC": "327",
+            "STATE": "AC",
+            "SAT_NAME": "SO-50",
+            "PROP_MODE": "SAT",
+        }]
+        stats = summarize_records(records, "BA7OPF")
+        self.assertEqual(stats["sat_qsos"], 1)
+        self.assertEqual(stats["waipa"], 0)
+
     def test_waipa_callsign_fallback_is_conservative(self):
         self.assertEqual(waipa_callsign_candidates("YB6A"), {"AC"})
         self.assertEqual(waipa_callsign_candidates("YB6A/P"), set())
