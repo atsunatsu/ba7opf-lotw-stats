@@ -3,10 +3,11 @@ name: Update LoTW statistics
 on:
   push:
     branches: [main]
-    paths-ignore:
-      - "docs/stats.png"
-      - "docs/stats.svg"
-      - "docs/stats.json"
+    paths:
+      - "src/**"
+      - "data/**"
+      - "requirements.txt"
+      - ".github/workflows/update-stats.yml"
   schedule:
     - cron: "0 10 * * *"
   workflow_dispatch:
