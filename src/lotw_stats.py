@@ -18,13 +18,10 @@ from PIL import Image, ImageDraw, ImageFont
 LOTW_REPORT_URL = "https://lotw.arrl.org/lotwuser/lotwreport.adi"
 OUTPUT_DIR = Path("docs")
 WAIPA_DATA_PATH = Path("data/waipa_provinces.json")
-WAPC_DATA_PATH = Path("data/wapc_regions.json")
-WAJA_DATA_PATH = Path("data/waja_prefectures.json")
 
 GRID_PREFIX = re.compile(r"^[A-R]{2}[0-9]{2}$")
 GRID_PATTERN = re.compile(r"^[A-R]{2}[0-9]{2}(?:[A-X]{2}(?:[0-9]{2})?)?$")
 IOTA_PATTERN = re.compile(r"^[A-Z]{2}-[0-9]{3}$")
-HF_BANDS = {"160M", "80M", "60M", "40M", "30M", "20M", "17M", "15M", "12M", "10M"}
 
 # LoTW DXCC entity identifiers, matching the award logic used by Look4Sat.
 DXCC_CHINA = 318
@@ -281,18 +278,27 @@ def _split_adif_list(value: str) -> list[str]:
     return [item.strip() for item in re.split(r"[,;\s]+", value or "") if item.strip()]
 
 
-def locators_from_record(record: dict[str, str]) -> set[str]:
-    """Return full-precision other-station locators from LoTW detail fields."""
+def _locators_from_fields(record: dict[str, str], fields: tuple[str, ...]) -> set[str]:
     locators: set[str] = set()
-    for field in ("GRIDSQUARE", "VUCC_GRIDS"):
+    for field in fields:
         for candidate in _split_adif_list(record.get(field, "").upper()):
             if GRID_PATTERN.fullmatch(candidate):
                 locators.add(candidate)
     return locators
 
 
+def locators_from_record(record: dict[str, str]) -> set[str]:
+    """Look4Sat GridQso.theirFineGrids: full-precision opposite-station locators."""
+    return _locators_from_fields(record, ("GRIDSQUARE", "VUCC_GRIDS"))
+
+
+def my_locators_from_record(record: dict[str, str]) -> set[str]:
+    """Look4Sat GridQso.myFineGrids: full-precision own-station locators."""
+    return _locators_from_fields(record, ("MY_GRIDSQUARE", "MY_VUCC_GRIDS"))
+
+
 def grids_from_record(record: dict[str, str]) -> set[str]:
-    """Return unique 4-character Maidenhead squares from LoTW detail fields."""
+    """Unique 4-character Maidenhead squares from the opposite station."""
     return {
         locator[:4]
         for locator in locators_from_record(record)
@@ -300,13 +306,22 @@ def grids_from_record(record: dict[str, str]) -> set[str]:
     }
 
 
+def my_grids_from_record(record: dict[str, str]) -> set[str]:
+    """Look4Sat worked-grid keys: own-side locators reduced to 4 characters."""
+    return {
+        locator[:4]
+        for locator in my_locators_from_record(record)
+        if GRID_PREFIX.fullmatch(locator[:4])
+    }
+
+
 def iotas_from_record(record: dict[str, str]) -> set[str]:
     """Return valid IOTA references supplied for the other station."""
-    values = set()
-    for candidate in _split_adif_list(record.get("IOTA", "").upper()):
-        if IOTA_PATTERN.fullmatch(candidate):
-            values.add(candidate)
-    return values
+    return {
+        candidate
+        for candidate in _split_adif_list(record.get("IOTA", "").upper())
+        if IOTA_PATTERN.fullmatch(candidate)
+    }
 
 
 def _decode_grid(grid: str) -> tuple[float, float, float, float, bool] | None:
@@ -528,22 +543,87 @@ def resolve_unique_region_from_grids(
     return None
 
 
+def _waipa_qso_epoch_ms(record: dict[str, str]) -> int | None:
+    """Convert ADIF QSO_DATE/TIME_ON to the UTC epoch used by GridQso.epochMs."""
+    date_value = record.get("QSO_DATE", "").strip()
+    time_value = record.get("TIME_ON", "").strip()
+    if not re.fullmatch(r"\\d{8}", date_value) or not re.fullmatch(r"\\d{4,6}", time_value):
+        return None
+    time_value = time_value.ljust(6, "0")
+    try:
+        instant = datetime.strptime(date_value + time_value, "%Y%m%d%H%M%S").replace(
+            tzinfo=timezone.utc
+        )
+    except ValueError:
+        return None
+    return int(instant.timestamp() * 1000)
+
+
+def waipa_qso_key(record: dict[str, str]) -> str | None:
+    """Exact equivalent of AwardCalculator.waipaQsoKey(GridQso)."""
+    epoch_ms = _waipa_qso_epoch_ms(record)
+    if epoch_ms is None:
+        return None
+    values = (
+        record.get("CALL", "").strip().upper(),
+        str(epoch_ms),
+        record.get("SAT_NAME", "").strip().upper(),
+        record.get("MODE", "").strip().upper(),
+        record.get("BAND", "").strip().upper(),
+        record.get("BAND_RX", "").strip().upper(),
+    )
+    return "|".join(f"{len(value)}:{value}" for value in values)
+
+
+def load_waipa_manual_overrides() -> dict[str, str]:
+    """Read optional Look4Sat-style QSO-key -> province overrides from a secret."""
+    raw = os.environ.get("WAIPA_MANUAL_OVERRIDES_JSON", "").strip()
+    if not raw:
+        return {}
+    payload = json.loads(raw)
+    if not isinstance(payload, dict):
+        raise ValueError("WAIPA_MANUAL_OVERRIDES_JSON must be a JSON object.")
+    overrides = {}
+    for key, value in payload.items():
+        province = str(value).strip().upper()
+        if province in ID_PROVINCES:
+            overrides[str(key)] = province
+    return overrides
+
+
+def _is_indonesian_qso(record: dict[str, str]) -> bool:
+    raw_dxcc = record.get("DXCC", "").strip()
+    try:
+        dxcc = int(raw_dxcc) if raw_dxcc else None
+    except ValueError:
+        dxcc = None
+    # Look4Sat rejects an explicit non-Indonesian DXCC, then uses entityOf()
+    # (including callsign-prefix fallback) when DXCC is absent.
+    if dxcc is not None and dxcc != DXCC_INDONESIA:
+        return False
+    return _entity_of(record) == "INDONESIA"
+
+
+def _first_iota(record: dict[str, str]) -> str | None:
+    values = _split_adif_list(record.get("IOTA", "").upper())
+    return next((value for value in values if IOTA_PATTERN.fullmatch(value)), None)
+
+
 def resolve_waipa_province(
     record: dict[str, str],
     resolver: WaipaGridResolver,
+    worked_grids: set[str] | None = None,
+    manual_overrides: dict[str, str] | None = None,
 ) -> str | None:
-    """Resolve Indonesian province using state, precise grid, IOTA, then callsign."""
-    # IIHG's WAIPA rules require HF contacts. VHF/UHF satellite QSOs must
-    # not inflate this award counter, even if they carry a valid province.
-    if record.get("BAND", "").strip().upper() not in HF_BANDS:
+    """Port of Look4Sat AwardCalculator.resolveWaipaProvince()."""
+    if not _is_indonesian_qso(record):
         return None
 
-    try:
-        dxcc = int(record.get("DXCC", "").strip())
-    except ValueError:
-        dxcc = None
-    if dxcc != DXCC_INDONESIA:
-        return None
+    overrides = manual_overrides or {}
+    qso_key = waipa_qso_key(record)
+    manual = overrides.get(qso_key or "", "").strip().upper()
+    if manual in ID_PROVINCES:
+        return manual
 
     state = record.get("STATE", "").strip().upper()
     if state.startswith("ID-"):
@@ -551,8 +631,10 @@ def resolve_waipa_province(
     if state in ID_PROVINCES:
         return state
 
-    locators = locators_from_record(record)
-    fine_grids = sorted(grid for grid in locators if len(grid) in {6, 8})
+    # Look4Sat uses only the contacted station's 6/8-character locators here.
+    fine_grids = sorted(
+        grid for grid in locators_from_record(record) if len(grid) in {6, 8}
+    )
     fine_matches = {
         match for grid in fine_grids
         if (match := resolver.province(grid)) in ID_PROVINCES
@@ -562,23 +644,25 @@ def resolve_waipa_province(
     ) if fine_grids else set()
     fine_candidates.update(fine_matches)
 
-    if len(fine_candidates) <= 1 and len(fine_matches) == 1:
-        return next(iter(fine_matches))
-
-    iota_match = next(
-        (IOTA_TO_WAIPA[iota] for iota in sorted(iotas_from_record(record))
-         if iota in IOTA_TO_WAIPA),
-        None,
-    )
-    if iota_match and (len(fine_candidates) <= 1 or iota_match in fine_candidates):
-        return iota_match
+    iota = _first_iota(record)
+    iota_province = IOTA_TO_WAIPA.get(iota or "")
+    if iota_province and (len(fine_candidates) <= 1 or iota_province in fine_candidates):
+        return iota_province
 
     if len(fine_candidates) > 1:
         geographic_candidates = fine_candidates
     else:
-        coarse_grids = sorted({grid[:4] for grid in locators})
+        # Look4Sat combines the contacted station's 4-char grids with every
+        # worked-grid key from the user's own station location(s).
+        coarse_grids = {
+            grid[:4] for grid in locators_from_record(record)
+        } | set(worked_grids or ())
+        coarse_grids = {
+            grid.strip().upper()[:4] for grid in coarse_grids
+            if GRID_PREFIX.fullmatch(grid.strip().upper()[:4])
+        }
         coarse_matches = {
-            match for grid in coarse_grids
+            match for grid in sorted(coarse_grids)
             if (match := resolver.province(grid)) in ID_PROVINCES
         }
         coarse_candidates = set().union(
@@ -592,12 +676,36 @@ def resolve_waipa_province(
 
     callsign_candidates = waipa_callsign_candidates(record.get("CALL", ""))
     if len(geographic_candidates) > 1:
-        # If the location crosses province borders, callsign allocation is not
-        # allowed to force a province. This avoids false credits for portable ops.
+        # A callsign recommendation never overrides a multi-province location.
         return None
-    if len(callsign_candidates) == 1:
-        return next(iter(callsign_candidates))
-    return None
+    return next(iter(callsign_candidates)) if len(callsign_candidates) == 1 else None
+
+
+def _waipa_qso_groups(records: list[dict[str, str]]) -> list[tuple[dict[str, str], set[str]]]:
+    """Group duplicate map rows by Look4Sat's stable QSO key and union own grids."""
+    groups: dict[str, list[dict[str, str]]] = {}
+    for index, record in enumerate(records):
+        key = waipa_qso_key(record)
+        if key is None:
+            # Records lacking valid UTC date/time cannot share a Look4Sat key.
+            key = f"unkeyed:{index}"
+        groups.setdefault(key, []).append(record)
+
+    result = []
+    for group in groups.values():
+        merged = dict(group[0])
+        their_locators: set[str] = set()
+        worked_grids: set[str] = set()
+        for record in group:
+            their_locators.update(locators_from_record(record))
+            worked_grids.update(my_grids_from_record(record))
+            for field in ("DXCC", "STATE", "CALL", "IOTA", "SAT_NAME", "MODE", "BAND", "BAND_RX"):
+                if not merged.get(field, "").strip() and record.get(field, "").strip():
+                    merged[field] = record[field]
+        merged["GRIDSQUARE"] = ",".join(sorted(their_locators))
+        merged["VUCC_GRIDS"] = ""
+        result.append((merged, worked_grids))
+    return result
 
 
 def _record_key(record: dict[str, str]) -> tuple[str, ...]:
@@ -623,42 +731,72 @@ def _dxcc_code(record: dict[str, str]) -> str | None:
     return value
 
 
-def _wapc_region(
-    record: dict[str, str],
-    resolver: GridRegionResolver,
-) -> str | None:
+# Entity fallback follows Look4Sat AwardCalculator.prefixEntity().
+_CN_PREFIXES = ("BA", "BD", "BG", "BH", "BI", "BY", "BJ", "BK", "BL", "BQ", "BR", "BS")
+_TW_PREFIXES = ("BM", "BV", "BU", "BW", "BX", "BN", "BO", "BT", "BZ")
+_JP_PREFIXES = tuple(f"J{letter}" for letter in "ABCDEFGHIJKLMNOPQRSTUVWXYZ") + (
+    "7J", "7K", "7L", "7M", "7N"
+)
+_ID_ENTITY_PREFIXES = (
+    "YB", "YC", "YD", "YE", "YF", "YG", "YH",
+    *(f"7{letter}" for letter in "ABCDEFGHI"),
+    *(f"8{letter}" for letter in "ABCDEFGHI"),
+)
+
+
+def _prefix_entity(call: str) -> str:
+    normalized = call.strip().upper().split("/", 1)[0]
+    if any(normalized.startswith(prefix) for prefix in _CN_PREFIXES):
+        return "CHINA"
+    if normalized.startswith("VR"):
+        return "HONG_KONG"
+    if normalized.startswith("XX9"):
+        return "MACAO"
+    if any(normalized.startswith(prefix) for prefix in _TW_PREFIXES):
+        return "TAIWAN"
+    if any(normalized.startswith(prefix) for prefix in _JP_PREFIXES):
+        return "JAPAN"
+    if any(normalized.startswith(prefix) for prefix in _ID_ENTITY_PREFIXES):
+        return "INDONESIA"
+    return "OTHER"
+
+
+def _entity_of(record: dict[str, str]) -> str:
     try:
         dxcc = int(record.get("DXCC", "").strip())
     except ValueError:
-        return None
+        dxcc = None
+    known = {
+        DXCC_CHINA: "CHINA",
+        DXCC_HONG_KONG: "HONG_KONG",
+        DXCC_MACAO: "MACAO",
+        DXCC_TAIWAN: "TAIWAN",
+        DXCC_JAPAN: "JAPAN",
+        DXCC_INDONESIA: "INDONESIA",
+    }
+    return known.get(dxcc, _prefix_entity(record.get("CALL", "")))
+
+
+def _wapc_region(record: dict[str, str]) -> str | None:
+    entity = _entity_of(record)
     state = record.get("STATE", "").strip().upper()
-    if dxcc == DXCC_CHINA:
-        if state in CN_STATES:
-            return state
-        return resolve_unique_region_from_grids(record, resolver)
-    if dxcc == DXCC_HONG_KONG:
+    if entity == "CHINA":
+        return state if state in CN_STATES else None
+    if entity == "HONG_KONG":
         return "HK"
-    if dxcc == DXCC_MACAO:
+    if entity == "MACAO":
         return "MO"
-    if dxcc == DXCC_TAIWAN:
+    if entity == "TAIWAN":
         return "TW"
     return None
 
 
-def _waja_prefecture(
-    record: dict[str, str],
-    resolver: GridRegionResolver,
-) -> str | None:
-    try:
-        dxcc = int(record.get("DXCC", "").strip())
-    except ValueError:
-        return None
-    if dxcc != DXCC_JAPAN:
+def _waja_prefecture(record: dict[str, str]) -> str | None:
+    if _entity_of(record) != "JAPAN":
         return None
     state = record.get("STATE", "").strip()
-    if re.fullmatch(r"(?:0[1-9]|[1-3][0-9]|4[0-7])", state):
-        return state
-    return resolve_unique_region_from_grids(record, resolver)
+    # Same two-digit STATE rule as Look4Sat's AwardCalculator.
+    return state if re.fullmatch(r"[0-9]{2}", state) else None
 
 
 def summarize_records(
@@ -701,21 +839,24 @@ def summarize_records(
         if satellite_records else set()
     )
 
-    wapc_grid_resolver = GridRegionResolver(WAPC_DATA_PATH)
-    waja_grid_resolver = GridRegionResolver(WAJA_DATA_PATH)
+    # WAPC and WAJA follow AwardCalculator's DXCC/STATE rules.
     wapc_regions = {
         region for record in confirmed
-        if (region := _wapc_region(record, wapc_grid_resolver)) is not None
+        if (region := _wapc_region(record)) is not None
     }
     waja_prefectures = {
         prefecture for record in confirmed
-        if (prefecture := _waja_prefecture(record, waja_grid_resolver)) is not None
+        if (prefecture := _waja_prefecture(record)) is not None
     }
 
     resolver = waipa_resolver or WaipaGridResolver()
+    manual_overrides = load_waipa_manual_overrides()
     waipa_provinces = {
-        province for record in confirmed
-        if (province := resolve_waipa_province(record, resolver)) is not None
+        province
+        for record, worked_grids in _waipa_qso_groups(confirmed)
+        if (province := resolve_waipa_province(
+            record, resolver, worked_grids, manual_overrides
+        )) is not None
     }
 
     now_utc = now or datetime.now(timezone.utc)
