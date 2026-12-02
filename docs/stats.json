@@ -1,15 +1,15 @@
 {
   "station_callsign": "BA7OPF",
   "source": "LoTW",
-  "generated_at_utc": "2026-12-02T03:39:33Z",
-  "generated_at_local": "2026-12-02 11:39 CST",
+  "generated_at_utc": "2026-12-02T03:42:19Z",
+  "generated_at_local": "2026-12-02 11:42 CST",
   "sat_dxcc": 14,
   "sat_vucc": 223,
   "sat_iota": 19,
   "sat_qsos": 633,
   "wapc": 33,
   "waja": 22,
-  "waipa": 0,
+  "waipa": 9,
   "total_dxcc": 16,
   "total_iota": 20,
   "total_qsos": 655,
@@ -334,7 +334,17 @@
     "46",
     "47"
   ],
-  "waipa_provinces": [],
+  "waipa_provinces": [
+    "JI",
+    "KB",
+    "KS",
+    "MA",
+    "MU",
+    "NB",
+    "PD",
+    "SA",
+    "SG"
+  ],
   "dxcc_entities": [
     "15",
     "103",
