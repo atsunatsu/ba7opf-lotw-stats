@@ -18,6 +18,8 @@ from PIL import Image, ImageDraw, ImageFont
 LOTW_REPORT_URL = "https://lotw.arrl.org/lotwuser/lotwreport.adi"
 OUTPUT_DIR = Path("docs")
 WAIPA_DATA_PATH = Path("data/waipa_provinces.json")
+WAPC_DATA_PATH = Path("data/wapc_regions.json")
+WAJA_DATA_PATH = Path("data/waja_prefectures.json")
 
 GRID_PREFIX = re.compile(r"^[A-R]{2}[0-9]{2}$")
 GRID_PATTERN = re.compile(r"^[A-R]{2}[0-9]{2}(?:[A-X]{2}(?:[0-9]{2})?)?$")
@@ -396,10 +398,10 @@ def _positive_polygon_overlap(
     return abs(twice_area) > 1e-10
 
 
-class WaipaGridResolver:
-    """Conservative offline resolver using Look4Sat's 38-province polygons."""
+class GridRegionResolver:
+    """Conservative offline resolver for one set of administrative polygons."""
 
-    def __init__(self, path: Path = WAIPA_DATA_PATH):
+    def __init__(self, path: Path):
         data = json.loads(path.read_text(encoding="utf-8"))
         self.regions = data["regions"]
         self.region_by_code = {region["code"]: region for region in self.regions}
@@ -481,6 +483,49 @@ class WaipaGridResolver:
 
         self._province_cache[normalized] = result
         return result
+
+
+class WaipaGridResolver(GridRegionResolver):
+    """Look4Sat's 38-province Indonesian boundary resolver."""
+
+    def __init__(self, path: Path = WAIPA_DATA_PATH):
+        super().__init__(path)
+
+
+def resolve_unique_region_from_grids(
+    record: dict[str, str],
+    resolver: GridRegionResolver,
+) -> str | None:
+    """Resolve one region only when the supplied Maidenhead locators are unambiguous."""
+    locators = locators_from_record(record)
+    fine_grids = sorted(grid for grid in locators if len(grid) in {6, 8})
+    fine_matches = {
+        match for grid in fine_grids
+        if (match := resolver.province(grid)) is not None
+    }
+    fine_candidates = set().union(
+        *(resolver.candidate_provinces(grid) for grid in fine_grids)
+    ) if fine_grids else set()
+    fine_candidates.update(fine_matches)
+
+    if len(fine_candidates) <= 1 and len(fine_matches) == 1:
+        return next(iter(fine_matches))
+    if len(fine_candidates) > 1:
+        return None
+
+    coarse_grids = sorted({grid[:4] for grid in locators})
+    coarse_matches = {
+        match for grid in coarse_grids
+        if (match := resolver.province(grid)) is not None
+    }
+    coarse_candidates = set().union(
+        *(resolver.candidate_provinces(grid) for grid in coarse_grids)
+    ) if coarse_grids else set()
+    coarse_candidates.update(coarse_matches)
+
+    if len(coarse_candidates) <= 1 and len(coarse_matches) == 1:
+        return next(iter(coarse_matches))
+    return None
 
 
 def resolve_waipa_province(
@@ -578,14 +623,19 @@ def _dxcc_code(record: dict[str, str]) -> str | None:
     return value
 
 
-def _wapc_region(record: dict[str, str]) -> str | None:
+def _wapc_region(
+    record: dict[str, str],
+    resolver: GridRegionResolver,
+) -> str | None:
     try:
         dxcc = int(record.get("DXCC", "").strip())
     except ValueError:
         return None
     state = record.get("STATE", "").strip().upper()
-    if dxcc == DXCC_CHINA and state in CN_STATES:
-        return state
+    if dxcc == DXCC_CHINA:
+        if state in CN_STATES:
+            return state
+        return resolve_unique_region_from_grids(record, resolver)
     if dxcc == DXCC_HONG_KONG:
         return "HK"
     if dxcc == DXCC_MACAO:
@@ -595,15 +645,20 @@ def _wapc_region(record: dict[str, str]) -> str | None:
     return None
 
 
-def _waja_prefecture(record: dict[str, str]) -> str | None:
+def _waja_prefecture(
+    record: dict[str, str],
+    resolver: GridRegionResolver,
+) -> str | None:
     try:
         dxcc = int(record.get("DXCC", "").strip())
     except ValueError:
         return None
+    if dxcc != DXCC_JAPAN:
+        return None
     state = record.get("STATE", "").strip()
-    if dxcc == DXCC_JAPAN and re.fullmatch(r"(?:0[1-9]|[1-3][0-9]|4[0-7])", state):
+    if re.fullmatch(r"(?:0[1-9]|[1-3][0-9]|4[0-7])", state):
         return state
-    return None
+    return resolve_unique_region_from_grids(record, resolver)
 
 
 def summarize_records(
@@ -646,13 +701,15 @@ def summarize_records(
         if satellite_records else set()
     )
 
+    wapc_grid_resolver = GridRegionResolver(WAPC_DATA_PATH)
+    waja_grid_resolver = GridRegionResolver(WAJA_DATA_PATH)
     wapc_regions = {
         region for record in confirmed
-        if (region := _wapc_region(record)) is not None
+        if (region := _wapc_region(record, wapc_grid_resolver)) is not None
     }
     waja_prefectures = {
         prefecture for record in confirmed
-        if (prefecture := _waja_prefecture(record)) is not None
+        if (prefecture := _waja_prefecture(record, waja_grid_resolver)) is not None
     }
 
     resolver = waipa_resolver or WaipaGridResolver()
