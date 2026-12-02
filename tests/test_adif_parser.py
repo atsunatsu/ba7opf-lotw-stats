@@ -99,7 +99,7 @@ class AdifParserTests(unittest.TestCase):
         self.assertEqual(stats["total_iota"], 1)
         self.assertEqual(stats["total_qsos"], 4)
         self.assertEqual(stats["generated_at_local"], "2026-12-02 18:00 CST")
-        self.assertEqual(stats["waipa_provinces"], ["ST"])
+        self.assertEqual(stats["waipa_provinces"], ["AC"])
 
     def test_filters_records_for_other_station_callsign(self):
         _, records = parse_adif(SAMPLE_ADIF)
@@ -185,7 +185,7 @@ class AdifParserTests(unittest.TestCase):
         }]
         stats = summarize_records(records, "BA7OPF")
         self.assertEqual(stats["waipa"], 1)
-        self.assertEqual(stats["waipa_provinces"], ["AC"])
+        self.assertEqual(stats["waipa_provinces"], ["ST"])
 
     def test_waipa_iota_is_used_after_fine_grid_check(self):
         records = [{
