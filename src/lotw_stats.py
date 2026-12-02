@@ -547,7 +547,7 @@ def _waipa_qso_epoch_ms(record: dict[str, str]) -> int | None:
     """Convert ADIF QSO_DATE/TIME_ON to the UTC epoch used by GridQso.epochMs."""
     date_value = record.get("QSO_DATE", "").strip()
     time_value = record.get("TIME_ON", "").strip()
-    if not re.fullmatch(r"\\d{8}", date_value) or not re.fullmatch(r"\\d{4,6}", time_value):
+    if not re.fullmatch(r"\d{8}", date_value) or not re.fullmatch(r"(?:\d{4}|\d{6})", time_value):
         return None
     time_value = time_value.ljust(6, "0")
     try:
