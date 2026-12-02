@@ -99,7 +99,7 @@ class AdifParserTests(unittest.TestCase):
         self.assertEqual(stats["total_iota"], 1)
         self.assertEqual(stats["total_qsos"], 4)
         self.assertEqual(stats["generated_at_local"], "2026-12-02 18:00 CST")
-        self.assertEqual(stats["waipa_provinces"], ["AC"])
+        self.assertEqual(stats["waipa_provinces"], ["ST"])
 
     def test_filters_records_for_other_station_callsign(self):
         _, records = parse_adif(SAMPLE_ADIF)
@@ -168,8 +168,10 @@ class AdifParserTests(unittest.TestCase):
 
     def test_waipa_uses_own_worked_grid_when_other_grid_is_missing(self):
         resolver = WaipaGridResolver()
-        aceh = resolver.region_by_code["AC"]
-        locator = locator_from_coordinates(aceh["label_lon"], aceh["label_lat"])
+        central_sulawesi = resolver.region_by_code["ST"]
+        locator = locator_from_coordinates(
+            central_sulawesi["label_lon"], central_sulawesi["label_lat"]
+        )
         records = [{
             "STATION_CALLSIGN": "BA7OPF",
             "CALL": "YB9U",  # Multiple IIHG allocations; the grid must resolve it.
