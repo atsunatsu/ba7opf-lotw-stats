@@ -13,27 +13,39 @@ The generated badge contains exactly ten metrics in three sections:
 - **SAT QSOs** — unique confirmed QSOs marked with a satellite name or satellite propagation mode.
 
 ### Regional awards
-- **WAPC** — confirmed Chinese provincial-level regions: 31 mainland province-level units plus Hong Kong, Macao and Taiwan.
+- **WAPC** — confirmed Chinese provincial-level regions, Hong Kong, Macao and Taiwan.
 - **WAJA** — confirmed Japanese prefectures.
-- **WAIPA** — confirmed Indonesian provinces. Only HF contacts (160M–10M) count, following the IIHG award's HF-only rule.
+- **WAIPA** — confirmed Indonesian provinces, resolved with the Look4Sat award logic.
 
 ### All bands
 - **Total DXCC** — unique, non-deleted DXCC entities across all confirmed QSOs.
 - **Total IOTA** — unique IOTA references across all confirmed QSOs.
 - **Total QSOs** — unique LoTW-confirmed QSOs for the configured station callsign.
 
-All numbers are LoTW-confirmed-contact counts, not a statement that ARRL/JARL/IIHG has granted an award or award credit. The WAIPA counter uses the current 38-province map in Look4Sat; the IIHG award page has historically listed 37 provinces, so do not interpret this counter as an official IIHG award result.
+These are LoTW-confirmed contact summaries, not a statement that ARRL/JARL/IIHG has granted an award or award credit. WAIPA uses the 38-province boundary set in Look4Sat; the count represents mapped contact coverage, not official IIHG award approval.
 
-## Regional location resolution
+## Regional award calculation
 
-LoTW's QSL-detail response reports the contacted station's DXCC and, when supplied by that station, GRIDSQUARE, VUCC_GRIDS and IOTA. The LoTW STATE field is documented for US states and Canadian provinces; it should not be expected to contain Chinese province codes or Japanese prefecture numbers.
+LoTW ADIF is the input data source. It is **not** treated as a ready-made regional-award result. The WAPC, WAJA and WAIPA counters follow the corresponding rules in Look4Sat's AwardCalculator.
 
-Therefore:
-- **WAPC**: DXCC identifies China/Hong Kong/Macao/Taiwan. For mainland China, the contacted station's Maidenhead locator is intersected with the offline 34-region map.
-- **WAJA**: the contacted station's Maidenhead locator is intersected with the offline 47-prefecture map.
-- **WAIPA**: uses a valid province code if available, then precise locator polygons, a province-specific IOTA reference, a unique four-character locator intersection, and finally a unique non-portable IIHG callsign allocation.
+- **WAPC**: classify the other station by DXCC entity. Mainland China requires a valid STATE province code; Hong Kong, Macao and Taiwan count as their own regions. No province is guessed from a callsign or grid.
+- **WAJA**: the other station must be Japan and must provide a two-digit STATE prefecture code.
+- **WAIPA**: use the same resolution sequence as Look4Sat:
+  1. A user-confirmed manual province override for this QSO.
+  2. Confirm the Indonesian DXCC entity. If DXCC is missing, use Look4Sat's entity-level callsign-prefix fallback. An explicit non-Indonesian DXCC is rejected.
+  3. Use a valid Indonesian STATE province code.
+  4. Check the contacted station's six/eight-character Maidenhead locators against the 38-province polygons. Border-crossing candidates remain ambiguous.
+  5. Use a province-specific IOTA group only when it is compatible with the precise-grid candidates.
+  6. Check four-character grids from both sides: the contacted station's GRIDSQUARE/VUCC_GRIDS, plus the operator's MY_GRIDSQUARE/MY_VUCC_GRIDS worked-grid set. A square is credited only when the polygon logic identifies one province.
+  7. Use the IIHG callsign-allocation table only as a final fallback. Portable/special calls are excluded, overlapping allocations are not guessed, and a callsign never overrides a multi-province geographic result.
 
-For all polygon-based regional counts, ambiguous grid squares are not credited. If the other station did not upload a grid square, the region cannot be determined from LoTW and is not guessed. This can make the displayed regional totals lower than the true worked totals.
+The implementation ports/adapts Look4Sat's AwardCalculator, WaipaGridResolver, WaipaIotaLookup and WaipaCallsignLookup. Duplicate rows for the same QSO are grouped using the same stable QSO fingerprint as Look4Sat; their own-side worked grids are combined before WAIPA resolution. An ambiguous or unresolvable QSO does not add a province.
+
+The algorithm intentionally does not add an independent HF-only filter: it follows the current Look4Sat AwardCalculator behavior. The LoTW ADIF record supplies the QSO metadata; Look4Sat's resolver determines the province.
+
+### Manual WAIPA assignments
+
+Look4Sat supports manual province assignments for unresolved QSOs. LoTW ADIF does not contain those app-local decisions, so they cannot be inferred from the ADIF download. To carry them into this badge, provide a JSON object mapping the exact Look4Sat QSO fingerprint to a province code as the optional repository secret WAIPA_MANUAL_OVERRIDES_JSON. If this secret is absent, the badge uses automatic resolution only.
 
 ## Published files
 
@@ -50,11 +62,12 @@ Only aggregate counts and identifiers are published. The downloaded ADIF respons
 2. Add these **repository secrets**:
    - **LOTW_USERNAME** — your LoTW login name. It may not be the same as your primary callsign.
    - **LOTW_PASSWORD** — your LoTW password.
+   - **WAIPA_MANUAL_OVERRIDES_JSON** — optional; only needed if you want to import manual province assignments from Look4Sat.
 3. Add this **repository variable**:
    - **STATION_CALLSIGN** — BA7OPF
 4. Open **Actions → Update LoTW statistics → Run workflow** for the first update.
 
-Never put your LoTW password in a file, issue, commit, or chat message.
+Never put your LoTW password or private account data in a file, issue, commit, or chat message.
 
 ## Automatic updates
 
@@ -76,11 +89,10 @@ The image is updated in place after each successful run.
 
 - Satellite QSOs are recognized when SAT_NAME is present or PROP_MODE is SAT/SATELLITE. If a satellite QSO was uploaded without either field, LoTW cannot reliably identify it as a satellite QSO.
 - VUCC grids are reduced to four-character Maidenhead squares for the badge. This is a contact summary, not band-specific official VUCC award credit.
-- WAPC counts only the 34 region codes represented by the Look4Sat award map.
-- WAJA counts the 47 prefecture codes represented by the Look4Sat award map.
-- WAIPA uses the current 38-province Look4Sat boundary set. IIHG's published award rules have historically listed 37 provinces; the badge is a map-based contact count, not an official award-credit determination.
-- WAIPA follows the IIHG HF-only band rule. VHF/UHF and satellite QSOs do not count toward WAIPA.
-- The official LoTW QSL-detail response includes location fields only when the contacted station supplied them in its LoTW station location. Missing grid, IOTA or satellite metadata cannot be reconstructed.
+- WAPC and WAJA require the relevant STATE data, as in Look4Sat. Missing province/prefecture metadata is not guessed from the grid or callsign.
+- WAIPA needs the contacted station's locator/IOTA metadata and, for its coarse-grid fallback, the operator's own MY_* locator metadata. If LoTW did not return those fields, some contacts may remain unresolved.
+- The WAIPA boundary map contains 38 provinces. This is the map-based Look4Sat counter, not an official IIHG award-credit determination.
+- A manually assigned WAIPA province is not present in LoTW ADIF. It must be supplied separately through the optional secret described above.
 
 ## Data source and licensing
 
@@ -88,4 +100,4 @@ The project uses the ARRL LoTW ADIF query service:
 
 https://lotw.arrl.org/lotw-help/developer-query-qsos-qsls/
 
-The polygon and WAIPA resolver components are adapted from the Look4Sat project. See data/README.md and LICENSE for attribution and license information.
+WAIPA polygons and resolver logic are adapted from Look4Sat. See data/README.md and LICENSE for attribution and license information.
