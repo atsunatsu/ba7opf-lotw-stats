@@ -40,6 +40,7 @@ jobs:
           LOTW_USERNAME: ${{ secrets.LOTW_USERNAME }}
           LOTW_PASSWORD: ${{ secrets.LOTW_PASSWORD }}
           STATION_CALLSIGN: ${{ vars.STATION_CALLSIGN }}
+          WAIPA_MANUAL_OVERRIDES_JSON: ${{ secrets.WAIPA_MANUAL_OVERRIDES_JSON }}
         run: python src/lotw_stats.py
 
       - name: Commit updated public statistics
