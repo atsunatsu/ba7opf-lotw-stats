@@ -50,7 +50,21 @@ jobs:
           git add docs/stats.png docs/stats.svg docs/stats.json
           if git diff --cached --quiet; then
             echo "Statistics have not changed."
-          else
-            git commit -m "Update LoTW statistics"
-            git push
+            exit 0
           fi
+
+          git commit -m "Update LoTW statistics"
+
+          # A source/documentation commit may land while LoTW is downloading.
+          # Rebase the generated badge commit onto the latest main before push.
+          for attempt in 1 2 3; do
+            git fetch origin main
+            git rebase origin/main
+            if git push origin HEAD:main; then
+              exit 0
+            fi
+            echo "Push attempt $attempt failed; retrying after fetching main."
+          done
+
+          echo "Could not push updated statistics after three attempts." >&2
+          exit 1
