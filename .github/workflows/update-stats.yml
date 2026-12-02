@@ -9,7 +9,7 @@ on:
       - "requirements.txt"
       - ".github/workflows/update-stats.yml"
   schedule:
-    - cron: "0 10 * * *"
+    - cron: "0 0 * * *"
   workflow_dispatch:
 
 permissions:
