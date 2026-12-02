@@ -36,10 +36,10 @@ LoTW ADIF is the input data source. It is **not** treated as a ready-made region
   3. Use a valid Indonesian STATE province code.
   4. Check the contacted station's six/eight-character Maidenhead locators against the 38-province polygons. Border-crossing candidates remain ambiguous.
   5. Use a province-specific IOTA group when the precise-grid candidate set has at most one province, or when the IOTA province is among the precise-grid candidates.
-  6. Check four-character grids from both sides: the contacted station's GRIDSQUARE/VUCC_GRIDS, plus the operator's MY_GRIDSQUARE/MY_VUCC_GRIDS worked-grid set. A square is credited only when the polygon logic identifies one province.
+  6. Check the contacted station's four-character GRIDSQUARE/VUCC_GRIDS (the Look4Sat worked-grid map keys), never the operator's own MY_* grids. A square is credited only when the polygon logic identifies one province.
   7. Use the IIHG callsign-allocation table only as a final fallback. Portable/special calls are excluded, overlapping allocations are not guessed, and a callsign never overrides a multi-province geographic result.
 
-The implementation ports/adapts Look4Sat's AwardCalculator, WaipaGridResolver, WaipaIotaLookup and WaipaCallsignLookup. Duplicate rows for the same QSO are grouped using the same stable QSO fingerprint as Look4Sat; their own-side worked grids are combined before WAIPA resolution. An ambiguous or unresolvable QSO does not add a province.
+The implementation ports/adapts Look4Sat's AwardCalculator, WaipaGridResolver, WaipaIotaLookup and WaipaCallsignLookup. Duplicate rows for the same QSO are grouped using the same stable QSO fingerprint as Look4Sat; their opposite-station worked grids are combined before WAIPA resolution. An ambiguous or unresolvable QSO does not add a province.
 
 The algorithm intentionally does not add an independent HF-only filter: it follows the current Look4Sat AwardCalculator behavior. The LoTW ADIF record supplies the QSO metadata; Look4Sat's resolver determines the province.
 
@@ -90,7 +90,7 @@ The image is updated in place after each successful run.
 - Satellite QSOs are recognized when SAT_NAME is present or PROP_MODE is SAT/SATELLITE. If a satellite QSO was uploaded without either field, LoTW cannot reliably identify it as a satellite QSO.
 - VUCC grids are reduced to four-character Maidenhead squares for the badge. This is a contact summary, not band-specific official VUCC award credit.
 - WAPC and WAJA require the relevant STATE data, as in Look4Sat. Missing province/prefecture metadata is not guessed from the grid or callsign.
-- WAIPA needs the contacted station's locator/IOTA metadata and, for its coarse-grid fallback, the operator's own MY_* locator metadata. If LoTW did not return those fields, some contacts may remain unresolved.
+- WAIPA uses the contacted station's locator/IOTA metadata, never the operator's own MY_* location. If LoTW did not return those fields, some contacts may remain unresolved.
 - The WAIPA boundary map contains 38 provinces. This is the map-based Look4Sat counter, not an official IIHG award-credit determination.
 - A manually assigned WAIPA province is not present in LoTW ADIF. It must be supplied separately through the optional secret described above.
 
@@ -101,3 +101,5 @@ The project uses the ARRL LoTW ADIF query service:
 https://lotw.arrl.org/lotw-help/developer-query-qsos-qsls/
 
 WAIPA polygons and resolver logic are adapted from Look4Sat. See data/README.md and LICENSE for attribution and license information.
+
+WAIPA diagnostics in docs/stats.json contain aggregate per-province QSO counts, unresolved Indonesian QSO counts, and a satellite-only province list for comparison with Look4Sat. No individual contact records are published.

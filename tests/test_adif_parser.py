@@ -166,7 +166,7 @@ class AdifParserTests(unittest.TestCase):
         self.assertEqual(stats["sat_qsos"], 1)
         self.assertEqual(stats["waipa"], 1)
 
-    def test_waipa_uses_own_worked_grid_when_other_grid_is_missing(self):
+    def test_waipa_ignores_own_grid_when_other_grid_is_missing(self):
         resolver = WaipaGridResolver()
         central_sulawesi = resolver.region_by_code["ST"]
         locator = locator_from_coordinates(
@@ -184,8 +184,8 @@ class AdifParserTests(unittest.TestCase):
             "MY_GRIDSQUARE": locator[:4],
         }]
         stats = summarize_records(records, "BA7OPF")
-        self.assertEqual(stats["waipa"], 1)
-        self.assertEqual(stats["waipa_provinces"], ["ST"])
+        self.assertEqual(stats["waipa"], 0)
+        self.assertEqual(stats["waipa_provinces"], [])
 
     def test_waipa_iota_is_used_after_fine_grid_check(self):
         records = [{
@@ -257,12 +257,28 @@ class AdifParserTests(unittest.TestCase):
             "DXCC": "327",
         }
         records = [
-            {**common, "MY_GRIDSQUARE": st_grid},
-            {**common, "MY_GRIDSQUARE": ma_grid},
+            {**common, "GRIDSQUARE": st_grid},
+            {**common, "GRIDSQUARE": ma_grid},
         ]
         stats = summarize_records(records, "BA7OPF")
         self.assertEqual(stats["total_qsos"], 1)
         self.assertEqual(stats["waipa"], 0)
+
+    def test_waipa_fine_grid_precedes_iota_and_coarse_grid(self):
+        # Jakarta fine locator is unique; coarse OI33 crosses three provinces.
+        record = {
+            "CALL": "YB9U", "DXCC": "327", "GRIDSQUARE": "OI33KS",
+            "IOTA": "OC-022", "QSL_RCVD": "Y", "PROP_MODE": "SAT",
+            "QSO_DATE": "20261201", "TIME_ON": "123456", "BAND": "2M",
+        }
+        stats = summarize_records([record], "BA7OPF")
+        self.assertEqual(stats["waipa_provinces"], ["JK"])
+        self.assertEqual(stats["waipa_diagnostics"]["satellite_provinces"], ["JK"])
+
+    def test_waipa_normalizes_lotw_state(self):
+        record = {"CALL": "YB9U", "DXCC": "327", "STATE": "ID-AC // Aceh"}
+        stats = summarize_records([record], "BA7OPF")
+        self.assertEqual(stats["waipa_provinces"], ["AC"])
 
     def test_waipa_callsign_fallback_is_conservative(self):
         self.assertEqual(waipa_callsign_candidates("YB6A"), {"AC"})

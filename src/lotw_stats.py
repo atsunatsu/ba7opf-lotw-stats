@@ -625,7 +625,7 @@ def resolve_waipa_province(
     if manual in ID_PROVINCES:
         return manual
 
-    state = record.get("STATE", "").strip().upper()
+    state = record.get("STATE", "").split(" // ", 1)[0].strip().upper()
     if state.startswith("ID-"):
         state = state[3:]
     if state in ID_PROVINCES:
@@ -644,6 +644,10 @@ def resolve_waipa_province(
     ) if fine_grids else set()
     fine_candidates.update(fine_matches)
 
+    # Look4Sat returns a unique fine-grid province BEFORE IOTA or coarse grids.
+    if len(fine_candidates) <= 1 and len(fine_matches) == 1:
+        return next(iter(fine_matches))
+
     iota = _first_iota(record)
     iota_province = IOTA_TO_WAIPA.get(iota or "")
     if iota_province and (len(fine_candidates) <= 1 or iota_province in fine_candidates):
@@ -652,8 +656,8 @@ def resolve_waipa_province(
     if len(fine_candidates) > 1:
         geographic_candidates = fine_candidates
     else:
-        # Look4Sat combines the contacted station's 4-char grids with every
-        # worked-grid key from the user's own station location(s).
+        # Look4Sat's worked-grid map is keyed by the OTHER station's grids.
+        # Never use MY_GRIDSQUARE/MY_VUCC_GRIDS to locate the other station.
         coarse_grids = {
             grid[:4] for grid in locators_from_record(record)
         } | set(worked_grids or ())
@@ -682,7 +686,7 @@ def resolve_waipa_province(
 
 
 def _waipa_qso_groups(records: list[dict[str, str]]) -> list[tuple[dict[str, str], set[str]]]:
-    """Group duplicate map rows by Look4Sat's stable QSO key and union own grids."""
+    """Group duplicate map rows by Look4Sat's stable QSO key and union contacted-station grids."""
     groups: dict[str, list[dict[str, str]]] = {}
     for index, record in enumerate(records):
         key = waipa_qso_key(record)
@@ -698,7 +702,7 @@ def _waipa_qso_groups(records: list[dict[str, str]]) -> list[tuple[dict[str, str
         worked_grids: set[str] = set()
         for record in group:
             their_locators.update(locators_from_record(record))
-            worked_grids.update(my_grids_from_record(record))
+            worked_grids.update(grids_from_record(record))
             for field in ("DXCC", "STATE", "CALL", "IOTA", "SAT_NAME", "MODE", "BAND", "BAND_RX"):
                 if not merged.get(field, "").strip() and record.get(field, "").strip():
                     merged[field] = record[field]
@@ -779,7 +783,7 @@ def _entity_of(record: dict[str, str]) -> str:
 
 def _wapc_region(record: dict[str, str]) -> str | None:
     entity = _entity_of(record)
-    state = record.get("STATE", "").strip().upper()
+    state = record.get("STATE", "").split(" // ", 1)[0].strip().upper()
     if entity == "CHINA":
         return state if state in CN_STATES else None
     if entity == "HONG_KONG":
@@ -794,7 +798,7 @@ def _wapc_region(record: dict[str, str]) -> str | None:
 def _waja_prefecture(record: dict[str, str]) -> str | None:
     if _entity_of(record) != "JAPAN":
         return None
-    state = record.get("STATE", "").strip()
+    state = record.get("STATE", "").split(" // ", 1)[0].strip()
     # Same two-digit STATE rule as Look4Sat's AwardCalculator.
     return state if re.fullmatch(r"[0-9]{2}", state) else None
 
@@ -858,13 +862,25 @@ def summarize_records(
         if waipa_manual_overrides is not None
         else load_waipa_manual_overrides()
     )
-    waipa_provinces = {
-        province
-        for record, worked_grids in _waipa_qso_groups(eligible_records)
-        if (province := resolve_waipa_province(
-            record, resolver, worked_grids, manual_overrides
-        )) is not None
-    }
+    waipa_counts: dict[str, int] = {}
+    waipa_sat_counts: dict[str, int] = {}
+    waipa_indonesia_qsos = 0
+    waipa_unresolved = 0
+    waipa_sat_unresolved = 0
+    for record, worked_grids in _waipa_qso_groups(eligible_records):
+        if not _is_indonesian_qso(record):
+            continue
+        waipa_indonesia_qsos += 1
+        province = resolve_waipa_province(record, resolver, worked_grids, manual_overrides)
+        if province is None:
+            waipa_unresolved += 1
+            if _is_satellite(record):
+                waipa_sat_unresolved += 1
+            continue
+        waipa_counts[province] = waipa_counts.get(province, 0) + 1
+        if _is_satellite(record):
+            waipa_sat_counts[province] = waipa_sat_counts.get(province, 0) + 1
+    waipa_provinces = set(waipa_counts)
 
     now_utc = now or datetime.now(timezone.utc)
     if now_utc.tzinfo is None:
@@ -893,6 +909,14 @@ def summarize_records(
         "wapc_regions": sorted(wapc_regions),
         "waja_prefectures": sorted(waja_prefectures),
         "waipa_provinces": sorted(waipa_provinces),
+        "waipa_diagnostics": {
+            "indonesian_qsos": waipa_indonesia_qsos,
+            "unresolved_qsos": waipa_unresolved,
+            "province_qso_counts": dict(sorted(waipa_counts.items())),
+            "satellite_provinces": sorted(waipa_sat_counts),
+            "satellite_province_qso_counts": dict(sorted(waipa_sat_counts.items())),
+            "satellite_unresolved_qsos": waipa_sat_unresolved,
+        },
         "dxcc_entities": sorted(total_dxcc, key=int),
         "iota_refs": sorted(total_iota),
     }
