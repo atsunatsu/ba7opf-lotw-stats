@@ -808,6 +808,7 @@ def summarize_records(
 ) -> dict:
     """Calculate the ten displayed metrics from unique LoTW-confirmed QSOs."""
     unique_records: dict[tuple[str, ...], dict[str, str]] = {}
+    eligible_records: list[dict[str, str]] = []
     for record in records:
         if record.get("QSL_RCVD", "Y").strip().upper() != "Y":
             continue
@@ -817,6 +818,7 @@ def summarize_records(
         ).strip().upper()
         if own_call and station_call and own_call != station_call.upper():
             continue
+        eligible_records.append(record)
         unique_records.setdefault(_record_key(record), record)
 
     confirmed = list(unique_records.values())
@@ -858,7 +860,7 @@ def summarize_records(
     )
     waipa_provinces = {
         province
-        for record, worked_grids in _waipa_qso_groups(confirmed)
+        for record, worked_grids in _waipa_qso_groups(eligible_records)
         if (province := resolve_waipa_province(
             record, resolver, worked_grids, manual_overrides
         )) is not None
