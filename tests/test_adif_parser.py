@@ -316,6 +316,15 @@ class AdifParserTests(unittest.TestCase):
                 self.assertIn(value, content)
             self.assertGreater(png.stat().st_size, 0)
 
+    def test_waipa_filters_satellite_before_grouping(self):
+        common = {"CALL": "YB9U", "DXCC": "327", "QSL_RCVD": "Y",
+                  "QSO_DATE": "20261201", "TIME_ON": "123456", "BAND": "2M"}
+        stats = summarize_records([
+            {**common, "STATE": "AC"},
+            {**common, "PROP_MODE": "SAT", "GRIDSQUARE": "OI71OI"},
+        ], "BA7OPF")
+        self.assertEqual(stats["waipa_provinces"], ["BA"])
+
     def test_waipa_callsign_fallback_is_conservative(self):
         self.assertEqual(waipa_callsign_candidates("YB6A"), {"AC"})
         self.assertEqual(waipa_callsign_candidates("YB6A/P"), set())

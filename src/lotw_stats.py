@@ -874,12 +874,20 @@ def summarize_records(
         province = resolve_waipa_province(record, resolver, worked_grids, manual_overrides)
         if province is None:
             waipa_unresolved += 1
-            if _is_satellite(record):
-                waipa_sat_unresolved += 1
             continue
         waipa_counts[province] = waipa_counts.get(province, 0) + 1
-        if _is_satellite(record):
-            waipa_sat_counts[province] = waipa_sat_counts.get(province, 0) + 1
+
+    # Filter before grouping so terrestrial metadata cannot influence SAT awards.
+    for record, worked_grids in _waipa_qso_groups(
+        [record for record in eligible_records if _is_satellite(record)]
+    ):
+        if not _is_indonesian_qso(record):
+            continue
+        province = resolve_waipa_province(record, resolver, worked_grids, manual_overrides)
+        if province is None:
+            waipa_sat_unresolved += 1
+            continue
+        waipa_sat_counts[province] = waipa_sat_counts.get(province, 0) + 1
     waipa_provinces = set(waipa_sat_counts)
 
     now_utc = now or datetime.now(timezone.utc)
