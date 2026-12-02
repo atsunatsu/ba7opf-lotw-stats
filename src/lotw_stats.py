@@ -22,6 +22,7 @@ WAIPA_DATA_PATH = Path("data/waipa_provinces.json")
 GRID_PREFIX = re.compile(r"^[A-R]{2}[0-9]{2}$")
 GRID_PATTERN = re.compile(r"^[A-R]{2}[0-9]{2}(?:[A-X]{2}(?:[0-9]{2})?)?$")
 IOTA_PATTERN = re.compile(r"^[A-Z]{2}-[0-9]{3}$")
+HF_BANDS = {"160M", "80M", "60M", "40M", "30M", "20M", "17M", "15M", "12M", "10M"}
 
 # LoTW DXCC entity identifiers, matching the award logic used by Look4Sat.
 DXCC_CHINA = 318
@@ -487,6 +488,11 @@ def resolve_waipa_province(
     resolver: WaipaGridResolver,
 ) -> str | None:
     """Resolve Indonesian province using state, precise grid, IOTA, then callsign."""
+    # IIHG's WAIPA rules require HF contacts. VHF/UHF satellite QSOs must
+    # not inflate this award counter, even if they carry a valid province.
+    if record.get("BAND", "").strip().upper() not in HF_BANDS:
+        return None
+
     try:
         dxcc = int(record.get("DXCC", "").strip())
     except ValueError:
