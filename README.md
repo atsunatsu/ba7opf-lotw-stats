@@ -12,10 +12,12 @@ The generated badge contains exactly ten metrics in three sections:
 - **SAT IOTA** — unique IOTA references among confirmed satellite QSOs.
 - **SAT QSOs** — unique confirmed QSOs marked with a satellite name or satellite propagation mode.
 
-### Regional awards
-- **WAPC** — confirmed Chinese provincial-level regions, Hong Kong, Macao and Taiwan.
-- **WAJA** — confirmed Japanese prefectures.
-- **WAIPA** — confirmed Indonesian provinces, resolved with the Look4Sat award logic.
+### Satellite regional awards
+- **WAPC** — confirmed satellite contacts with Chinese provincial-level regions, Hong Kong, Macao and Taiwan; shown as worked/34.
+- **WAJA** — confirmed satellite contacts with Japanese prefectures; shown as worked/47.
+- **WAIPA** — confirmed satellite contacts with Indonesian provinces, resolved with the Look4Sat award logic; shown as worked/38.
+
+All three regional award counters exclude terrestrial/HF non-satellite contacts. The denominators are the fixed Look4Sat award-map targets, not the operator's all-band totals.
 
 ### All bands
 - **Total DXCC** — unique, non-deleted DXCC entities across all confirmed QSOs.
@@ -41,7 +43,7 @@ LoTW ADIF is the input data source. It is **not** treated as a ready-made region
 
 The implementation ports/adapts Look4Sat's AwardCalculator, WaipaGridResolver, WaipaIotaLookup and WaipaCallsignLookup. Duplicate rows for the same QSO are grouped using the same stable QSO fingerprint as Look4Sat; their opposite-station worked grids are combined before WAIPA resolution. An ambiguous or unresolvable QSO does not add a province.
 
-The algorithm intentionally does not add an independent HF-only filter: it follows the current Look4Sat AwardCalculator behavior. The LoTW ADIF record supplies the QSO metadata; Look4Sat's resolver determines the province.
+The badge counts only satellite QSOs for all three regional awards. No independent HF-only filter is applied to WAIPA. The LoTW ADIF record supplies the QSO metadata; Look4Sat's resolver determines the province.
 
 ### Manual WAIPA assignments
 
@@ -102,4 +104,4 @@ https://lotw.arrl.org/lotw-help/developer-query-qsos-qsls/
 
 WAIPA polygons and resolver logic are adapted from Look4Sat. See data/README.md and LICENSE for attribution and license information.
 
-WAIPA diagnostics in docs/stats.json contain aggregate per-province QSO counts, unresolved Indonesian QSO counts, and a satellite-only province list for comparison with Look4Sat. No individual contact records are published.
+WAIPA diagnostics in docs/stats.json retain aggregate all-band per-province and unresolved Indonesian QSO counts, plus satellite-only counts for comparison. The badge and top-level regional lists/counts use satellite contacts only. No individual contact records are published.

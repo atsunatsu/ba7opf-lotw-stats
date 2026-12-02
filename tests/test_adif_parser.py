@@ -1,10 +1,15 @@
 import unittest
 from datetime import datetime, timezone
+from pathlib import Path
+from tempfile import TemporaryDirectory
 
 from src.lotw_stats import (
     WaipaGridResolver,
     parse_adif,
     summarize_records,
+    regional_award_metrics,
+    render_png,
+    render_svg,
     waipa_callsign_candidates,
     waipa_qso_key,
 )
@@ -92,14 +97,14 @@ class AdifParserTests(unittest.TestCase):
         self.assertEqual(stats["sat_vucc"], 2)
         self.assertEqual(stats["sat_iota"], 1)
         self.assertEqual(stats["sat_qsos"], 1)
-        self.assertEqual(stats["wapc"], 1)
-        self.assertEqual(stats["waja"], 1)
-        self.assertEqual(stats["waipa"], 1)
+        self.assertEqual(stats["wapc"], 0)
+        self.assertEqual(stats["waja"], 0)
+        self.assertEqual(stats["waipa"], 0)
         self.assertEqual(stats["total_dxcc"], 4)
         self.assertEqual(stats["total_iota"], 1)
         self.assertEqual(stats["total_qsos"], 4)
         self.assertEqual(stats["generated_at_local"], "2026-12-02 18:00 CST")
-        self.assertEqual(stats["waipa_provinces"], ["AC"])
+        self.assertEqual(stats["waipa_provinces"], [])
 
     def test_filters_records_for_other_station_callsign(self):
         _, records = parse_adif(SAMPLE_ADIF)
@@ -125,23 +130,23 @@ class AdifParserTests(unittest.TestCase):
             {
                 "STATION_CALLSIGN": "BA7OPF", "CALL": "BA1ABC",
                 "QSO_DATE": "20261201", "TIME_ON": "123456",
-                "BAND": "20M", "QSL_RCVD": "Y", "DXCC": "318", "STATE": "GD",
+                "BAND": "2M", "PROP_MODE": "SAT", "QSL_RCVD": "Y", "DXCC": "318", "STATE": "GD",
             },
             {
                 "STATION_CALLSIGN": "BA7OPF", "CALL": "JA1ABC",
                 "QSO_DATE": "20261201", "TIME_ON": "130000",
-                "BAND": "20M", "QSL_RCVD": "Y", "DXCC": "339", "STATE": "13",
+                "BAND": "2M", "PROP_MODE": "SAT", "QSL_RCVD": "Y", "DXCC": "339", "STATE": "13",
             },
             {
                 "STATION_CALLSIGN": "BA7OPF", "CALL": "BA2ABC",
                 "QSO_DATE": "20261201", "TIME_ON": "131000",
-                "BAND": "20M", "QSL_RCVD": "Y", "DXCC": "318",
+                "BAND": "2M", "PROP_MODE": "SAT", "QSL_RCVD": "Y", "DXCC": "318",
                 "GRIDSQUARE": "OL62AA",
             },
             {
                 "STATION_CALLSIGN": "BA7OPF", "CALL": "JA2ABC",
                 "QSO_DATE": "20261201", "TIME_ON": "132000",
-                "BAND": "20M", "QSL_RCVD": "Y", "DXCC": "339",
+                "BAND": "2M", "PROP_MODE": "SAT", "QSL_RCVD": "Y", "DXCC": "339",
                 "GRIDSQUARE": "PM95AA",
             },
         ]
@@ -177,7 +182,7 @@ class AdifParserTests(unittest.TestCase):
             "CALL": "YB9U",  # Multiple IIHG allocations; the grid must resolve it.
             "QSO_DATE": "20261201",
             "TIME_ON": "123456",
-            "BAND": "20M",
+            "BAND": "2M", "PROP_MODE": "SAT",
             "MODE": "SSB",
             "QSL_RCVD": "Y",
             "DXCC": "327",
@@ -193,7 +198,7 @@ class AdifParserTests(unittest.TestCase):
             "CALL": "YB9U",
             "QSO_DATE": "20261201",
             "TIME_ON": "123456",
-            "BAND": "20M",
+            "BAND": "2M", "PROP_MODE": "SAT",
             "MODE": "SSB",
             "QSL_RCVD": "Y",
             "DXCC": "327",
@@ -208,7 +213,7 @@ class AdifParserTests(unittest.TestCase):
             "CALL": "YB9U",
             "QSO_DATE": "20261201",
             "TIME_ON": "123456",
-            "BAND": "20M",
+            "BAND": "2M", "PROP_MODE": "SAT",
             "MODE": "SSB",
             "QSL_RCVD": "Y",
             "DXCC": "327",
@@ -227,12 +232,12 @@ class AdifParserTests(unittest.TestCase):
             {
                 "STATION_CALLSIGN": "BA7OPF", "CALL": "YB6ABC",
                 "QSO_DATE": "20261201", "TIME_ON": "123456",
-                "BAND": "20M", "MODE": "SSB", "QSL_RCVD": "Y",
+                "BAND": "2M", "PROP_MODE": "SAT", "MODE": "SSB", "QSL_RCVD": "Y",
             },
             {
                 "STATION_CALLSIGN": "BA7OPF", "CALL": "YB6ABC",
                 "QSO_DATE": "20261201", "TIME_ON": "130000",
-                "BAND": "20M", "MODE": "SSB", "QSL_RCVD": "Y", "DXCC": "291",
+                "BAND": "2M", "PROP_MODE": "SAT", "MODE": "SSB", "QSL_RCVD": "Y", "DXCC": "291",
             },
         ]
         stats = summarize_records(records, "BA7OPF")
@@ -251,7 +256,7 @@ class AdifParserTests(unittest.TestCase):
             "CALL": "YB6A",  # Unique home allocation must not override two-region geography.
             "QSO_DATE": "20261201",
             "TIME_ON": "123456",
-            "BAND": "20M",
+            "BAND": "2M", "PROP_MODE": "SAT",
             "MODE": "SSB",
             "QSL_RCVD": "Y",
             "DXCC": "327",
@@ -276,9 +281,40 @@ class AdifParserTests(unittest.TestCase):
         self.assertEqual(stats["waipa_diagnostics"]["satellite_provinces"], ["JK"])
 
     def test_waipa_normalizes_lotw_state(self):
-        record = {"CALL": "YB9U", "DXCC": "327", "STATE": "ID-AC // Aceh"}
+        record = {"CALL": "YB9U", "DXCC": "327", "STATE": "ID-AC // Aceh", "PROP_MODE": "SAT"}
         stats = summarize_records([record], "BA7OPF")
         self.assertEqual(stats["waipa_provinces"], ["AC"])
+
+    def test_regional_awards_are_satellite_only_with_fixed_targets(self):
+        common = {"STATION_CALLSIGN": "BA7OPF", "QSL_RCVD": "Y",
+                  "QSO_DATE": "20261201", "TIME_ON": "123456"}
+        records = [
+            {**common, "CALL": "BA7ABC", "DXCC": "318", "STATE": "GD", "PROP_MODE": "SAT"},
+            {**common, "CALL": "BA1ABC", "DXCC": "318", "STATE": "BJ", "BAND": "20M"},
+            {**common, "CALL": "JA1ABC", "DXCC": "339", "STATE": "10", "SAT_NAME": "SO-50"},
+            {**common, "CALL": "JA6ABC", "DXCC": "339", "STATE": "40", "BAND": "20M"},
+            {**common, "CALL": "YB0ABC", "DXCC": "327", "STATE": "JK", "PROP_MODE": "SAT"},
+            {**common, "CALL": "YB6ABC", "DXCC": "327", "STATE": "AC", "BAND": "20M"},
+        ]
+        stats = summarize_records(records, "BA7OPF")
+        self.assertEqual(stats["wapc_regions"], ["GD"])
+        self.assertEqual(stats["waja_prefectures"], ["10"])
+        self.assertEqual(stats["waipa_provinces"], ["JK"])
+        self.assertEqual(stats["waipa_diagnostics"]["province_qso_counts"], {"AC": 1, "JK": 1})
+        self.assertEqual(stats["total_qsos"], 6)
+        self.assertEqual(stats["sat_qsos"], 3)
+        self.assertEqual(stats["regional_award_scope"], "SAT")
+        self.assertEqual([value for _, value in regional_award_metrics(stats)],
+                         ["1/34", "1/47", "1/38"])
+        with TemporaryDirectory() as folder:
+            svg = Path(folder) / "stats.svg"
+            png = Path(folder) / "stats.png"
+            render_svg(stats, svg)
+            render_png(stats, png)
+            content = svg.read_text(encoding="utf-8")
+            for value in ("SATELLITE REGIONAL AWARDS", "1/34", "1/47", "1/38"):
+                self.assertIn(value, content)
+            self.assertGreater(png.stat().st_size, 0)
 
     def test_waipa_callsign_fallback_is_conservative(self):
         self.assertEqual(waipa_callsign_candidates("YB6A"), {"AC"})

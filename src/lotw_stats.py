@@ -846,13 +846,13 @@ def summarize_records(
         if satellite_records else set()
     )
 
-    # WAPC and WAJA follow AwardCalculator's DXCC/STATE rules.
+    # Regional awards use confirmed satellite QSOs only, as in Look4Sat.
     wapc_regions = {
-        region for record in confirmed
+        region for record in satellite_records
         if (region := _wapc_region(record)) is not None
     }
     waja_prefectures = {
-        prefecture for record in confirmed
+        prefecture for record in satellite_records
         if (prefecture := _waja_prefecture(record)) is not None
     }
 
@@ -880,7 +880,7 @@ def summarize_records(
         waipa_counts[province] = waipa_counts.get(province, 0) + 1
         if _is_satellite(record):
             waipa_sat_counts[province] = waipa_sat_counts.get(province, 0) + 1
-    waipa_provinces = set(waipa_counts)
+    waipa_provinces = set(waipa_sat_counts)
 
     now_utc = now or datetime.now(timezone.utc)
     if now_utc.tzinfo is None:
@@ -900,6 +900,10 @@ def summarize_records(
         "wapc": len(wapc_regions),
         "waja": len(waja_prefectures),
         "waipa": len(waipa_provinces),
+        "regional_award_scope": "SAT",
+        "wapc_target": 34,
+        "waja_target": 47,
+        "waipa_target": 38,
         "total_dxcc": len(total_dxcc),
         "total_iota": len(total_iota),
         "total_qsos": len(confirmed),
@@ -959,6 +963,15 @@ def _metric_tiles(draw, metrics, left, top, columns, tile_width, tile_height, ga
         draw.text((x + 21, y + 66), label, font=label_font, fill=(142, 174, 207))
 
 
+def regional_award_metrics(stats: dict) -> list[tuple[str, str]]:
+    """One source for the satellite award progress in both badge formats."""
+    return [
+        ("WAPC · CHINA", f"{stats['wapc']}/{stats['wapc_target']}"),
+        ("WAJA · JAPAN", f"{stats['waja']}/{stats['waja_target']}"),
+        ("WAIPA · INDONESIA", f"{stats['waipa']}/{stats['waipa_target']}"),
+    ]
+
+
 def render_png(stats: dict, path: Path) -> None:
     """Render a 10-metric QRZ badge."""
     width, height = 1200, 610
@@ -987,12 +1000,8 @@ def render_png(stats: dict, path: Path) -> None:
     ]
     _metric_tiles(draw, sat_metrics, 48, 151, 4, 268, 94, 16, 12)
 
-    draw.text((48, 274), "REGIONAL AWARDS", font=section_font, fill=(242, 194, 105))
-    regional_metrics = [
-        ("WAPC · CHINA", stats["wapc"]),
-        ("WAJA · JAPAN", stats["waja"]),
-        ("WAIPA · INDONESIA", stats["waipa"]),
-    ]
+    draw.text((48, 274), "SATELLITE REGIONAL AWARDS", font=section_font, fill=(242, 194, 105))
+    regional_metrics = regional_award_metrics(stats)
     _metric_tiles(draw, regional_metrics, 48, 303, 3, 352, 94, 24, 12)
 
     draw.text((48, 426), "ALL BANDS", font=section_font, fill=(242, 194, 105))
@@ -1051,9 +1060,8 @@ def render_svg(stats: dict, path: Path) -> None:
         48, 151, 4, 268, 94, 16, 12,
     )
     add_section(
-        "REGIONAL AWARDS",
-        [("WAPC · CHINA", stats["wapc"]), ("WAJA · JAPAN", stats["waja"]),
-         ("WAIPA · INDONESIA", stats["waipa"])],
+        "SATELLITE REGIONAL AWARDS",
+        regional_award_metrics(stats),
         48, 303, 3, 352, 94, 24, 12,
     )
     add_section(
