@@ -68,7 +68,7 @@ The image is updated in place after each successful run.
 - VUCC grids are reduced to four-character Maidenhead squares for the badge. This is a contact summary, not band-specific official VUCC award credit.
 - WAPC uses LoTW STATE codes for China and DXCC entity IDs for Hong Kong, Macao and Taiwan.
 - WAJA uses the Japanese prefecture number in LoTW STATE. If the other station did not provide it, the prefecture is not guessed from the callsign.
-- WAIPA uses this precedence: LoTW STATE; precise six/eight-character grid location against the offline province polygons; an unambiguous province-specific IOTA group; a unique four-character grid intersection; and finally a unique non-portable IIHG callsign allocation. Ambiguous locations are not credited.
+- WAIPA follows the IIHG HF-only rule: only records on 160M through 10M are eligible; VHF/UHF and satellite QSOs are excluded. Province resolution uses this precedence: LoTW STATE; precise six/eight-character grid location against the offline province polygons; an unambiguous province-specific IOTA group; a unique four-character grid intersection; and finally a unique non-portable IIHG callsign allocation. Ambiguous locations are not credited.
 - WAIPA polygon data is adapted from the Look4Sat award map. Its underlying 38-province boundary dataset is attributed in data/README.md.
 
 ## Data source
