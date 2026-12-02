@@ -726,6 +726,51 @@ def _is_satellite(record: dict[str, str]) -> bool:
     return bool(sat_name) or prop_mode in {"SAT", "SATELLITE"}
 
 
+# Fallback for ADIF producers which omit LoTW's mode-group field.
+_DIGITAL_MODES = frozenset({
+    "DATA", "DIG", "DIGI", "DIGITAL", "FT8", "FT4", "FT2", "FST4", "FST4W",
+    "JT4", "JT6M", "JT9", "JT44", "JT65", "JTMS", "Q65", "JS8", "MSK144",
+    "RTTY", "RTTYM", "PSK", "PSK31", "PSK63", "PSK125", "MFSK",
+    "FSK441", "FSK31", "FSK", "OLIVIA", "CONTESTI", "HELL", "DOMINO",
+    "THOR", "THROB", "PKT", "PACKET", "ARDOP", "VARA", "WINMOR", "PACTOR",
+    "AMTOR", "AMTORFEC", "CLOVER", "MT63", "ROS", "WSPR", "ISCAT",
+    "HFSK", "SSTV", "FAX", "OPERA",
+})
+
+
+def _mode_category(record: dict[str, str]) -> str | None:
+    modes = {record.get(field, "").strip().upper()
+             for field in ("MODE", "SUBMODE", "APP_LOTW_MODE")}
+    group = record.get("APP_LOTW_MODEGROUP", "").strip().upper()
+    if group == "DATA":
+        return "DIG"
+    if "CW" in modes or group == "CW":
+        return "CW"
+    if "FM" in modes:
+        return "FM"
+    if group == "PHONE" or modes & {"DIGITALVOICE", "DMR", "DSTAR", "C4FM", "FREEDV", "M17"}:
+        return None
+    if modes & _DIGITAL_MODES:
+        return "DIG"
+    return None
+
+
+def count_qso_modes(records: list[dict[str, str]]) -> dict[str, int]:
+    """Five disjoint displayed categories plus an unshown remainder."""
+    counts = dict.fromkeys(
+        ("sat_fm_qsos", "sat_cw_qsos", "fm_qsos", "cw_qsos", "dig_qsos",
+         "other_mode_qsos"), 0
+    )
+    for record in records:
+        mode = _mode_category(record)
+        if _is_satellite(record):
+            key = {"FM": "sat_fm_qsos", "CW": "sat_cw_qsos"}.get(mode)
+        else:
+            key = {"FM": "fm_qsos", "CW": "cw_qsos", "DIG": "dig_qsos"}.get(mode)
+        counts[key or "other_mode_qsos"] += 1
+    return counts
+
+
 def _dxcc_code(record: dict[str, str]) -> str | None:
     value = record.get("DXCC", "").strip()
     if not value.isdigit():
@@ -915,6 +960,7 @@ def summarize_records(
         "total_dxcc": len(total_dxcc),
         "total_iota": len(total_iota),
         "total_qsos": len(confirmed),
+        **count_qso_modes(confirmed),
         "sat_dxcc_entities": sorted(satellite_dxcc, key=int),
         "sat_vucc_grids": sorted(satellite_grids),
         "sat_iota_refs": sorted(satellite_iota),
@@ -980,9 +1026,19 @@ def regional_award_metrics(stats: dict) -> list[tuple[str, str]]:
     ]
 
 
+def qso_mode_metrics(stats: dict) -> list[tuple[str, int]]:
+    return [
+        ("SAT FM", stats["sat_fm_qsos"]),
+        ("SAT CW", stats["sat_cw_qsos"]),
+        ("FM", stats["fm_qsos"]),
+        ("CW", stats["cw_qsos"]),
+        ("DIG", stats["dig_qsos"]),
+    ]
+
+
 def render_png(stats: dict, path: Path) -> None:
-    """Render a 10-metric QRZ badge."""
-    width, height = 1200, 610
+    """Render a 15-metric QRZ badge."""
+    width, height = 1200, 762
     image = Image.new("RGB", (width, height), (8, 15, 29))
     draw = ImageDraw.Draw(image)
     draw.rounded_rectangle(
@@ -1020,9 +1076,12 @@ def render_png(stats: dict, path: Path) -> None:
     ]
     _metric_tiles(draw, total_metrics, 48, 455, 3, 352, 94, 24, 12)
 
+    draw.text((48, 578), "QSOs BY MODE", font=section_font, fill=(242, 194, 105))
+    _metric_tiles(draw, qso_mode_metrics(stats), 48, 607, 5, 208, 94, 16, 12)
+
     draw.text(
-        (50, 572),
-        "LoTW CONFIRMED ONLY · SATELLITE QSOs COUNTED SEPARATELY",
+        (50, 724),
+        "LoTW CONFIRMED ONLY · FM / CW / DIG EXCLUDE SATELLITE QSOs",
         font=_font(13),
         fill=(125, 149, 179),
     )
@@ -1031,11 +1090,11 @@ def render_png(stats: dict, path: Path) -> None:
 
 
 def render_svg(stats: dict, path: Path) -> None:
-    """Render the scalable SVG version of the 10-metric QRZ badge."""
+    """Render the scalable SVG version of the 15-metric QRZ badge."""
     parts = [
-        '<svg xmlns="http://www.w3.org/2000/svg" width="1200" height="610" viewBox="0 0 1200 610">',
-        '<rect width="1200" height="610" rx="28" fill="#080f1d"/>',
-        '<rect x="12" y="12" width="1176" height="586" rx="28" fill="#0f1b2f" stroke="#2b415e" stroke-width="2"/>',
+        '<svg xmlns="http://www.w3.org/2000/svg" width="1200" height="762" viewBox="0 0 1200 762">',
+        '<rect width="1200" height="762" rx="28" fill="#080f1d"/>',
+        '<rect x="12" y="12" width="1176" height="738" rx="28" fill="#0f1b2f" stroke="#2b415e" stroke-width="2"/>',
         f'<text x="48" y="75" font-family="DejaVu Sans,Arial,sans-serif" font-size="43" font-weight="700" fill="#f1f7ff">{html.escape(stats["station_callsign"])}</text>',
         '<text x="50" y="105" font-family="DejaVu Sans,Arial,sans-serif" font-size="17" fill="#81b1e0">AMATEUR RADIO · LoTW CONFIRMED</text>',
         '<text x="835" y="58" font-family="DejaVu Sans,Arial,sans-serif" font-size="15" font-weight="700" fill="#7d95b3">LAST UPDATED</text>',
@@ -1078,8 +1137,13 @@ def render_svg(stats: dict, path: Path) -> None:
          ("TOTAL QSOs", stats["total_qsos"])],
         48, 455, 3, 352, 94, 24, 12,
     )
+    add_section(
+        "QSOs BY MODE",
+        qso_mode_metrics(stats),
+        48, 607, 5, 208, 94, 16, 12,
+    )
     parts.append(
-        '<text x="50" y="585" font-family="DejaVu Sans,Arial,sans-serif" font-size="13" fill="#7d95b3">LoTW CONFIRMED ONLY · SATELLITE QSOs COUNTED SEPARATELY</text>'
+        '<text x="50" y="737" font-family="DejaVu Sans,Arial,sans-serif" font-size="13" fill="#7d95b3">LoTW CONFIRMED ONLY · FM / CW / DIG EXCLUDE SATELLITE QSOs</text>'
     )
     parts.append("</svg>")
     path.parent.mkdir(parents=True, exist_ok=True)

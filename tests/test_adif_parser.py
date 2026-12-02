@@ -8,6 +8,7 @@ from src.lotw_stats import (
     parse_adif,
     summarize_records,
     regional_award_metrics,
+    qso_mode_metrics,
     render_png,
     render_svg,
     waipa_callsign_candidates,
@@ -324,6 +325,41 @@ class AdifParserTests(unittest.TestCase):
             {**common, "PROP_MODE": "SAT", "GRIDSQUARE": "OI71OI"},
         ], "BA7OPF")
         self.assertEqual(stats["waipa_provinces"], ["BA"])
+
+    def test_qso_mode_counts_are_disjoint_and_rendered(self):
+        common = {"STATION_CALLSIGN": "BA7OPF", "QSL_RCVD": "Y",
+                  "QSO_DATE": "20261201", "TIME_ON": "123456"}
+        records = [
+            {**common, "CALL": "A1AA", "MODE": "FM", "PROP_MODE": "SAT"},
+            {**common, "CALL": "A2AA", "MODE": "CW", "SAT_NAME": "RS-44"},
+            {**common, "CALL": "A3AA", "MODE": "FM"},
+            {**common, "CALL": "A4AA", "APP_LOTW_MODEGROUP": "CW"},
+            {**common, "CALL": "A5AA", "MODE": "MFSK", "SUBMODE": "FT4"},
+            {**common, "CALL": "A6AA", "APP_LOTW_MODEGROUP": "DATA"},
+            {**common, "CALL": "A7AA", "MODE": "FT8"},
+            {**common, "CALL": "A8AA", "MODE": "SSB", "PROP_MODE": "SAT"},
+            {**common, "CALL": "A9AA", "MODE": "SSB"},
+            {**common, "CALL": "B1AA", "MODE": "FT8", "PROP_MODE": "SAT"},
+            {**common, "CALL": "B2AA", "MODE": "DIGITALVOICE", "SUBMODE": "DMR"},
+            {**common, "CALL": "B3AA", "MODE": "FM", "QSL_RCVD": "N"},
+        ]
+        records.append(dict(records[0]))
+        stats = summarize_records(records, "BA7OPF")
+        self.assertEqual(qso_mode_metrics(stats), [
+            ("SAT FM", 1), ("SAT CW", 1), ("FM", 1), ("CW", 1), ("DIG", 3)])
+        self.assertEqual(stats["sat_qsos"], 4)
+        self.assertEqual(stats["total_qsos"], 11)
+        self.assertEqual(stats["other_mode_qsos"], 4)
+        with TemporaryDirectory() as folder:
+            svg = Path(folder) / "stats.svg"
+            png = Path(folder) / "stats.png"
+            render_svg(stats, svg)
+            render_png(stats, png)
+            content = svg.read_text(encoding="utf-8")
+            for label in ("QSOs BY MODE", "SAT FM", "SAT CW", "DIG"):
+                self.assertIn(label, content)
+            self.assertIn('viewBox="0 0 1200 762"', content)
+            self.assertGreater(png.stat().st_size, 0)
 
     def test_waipa_callsign_fallback_is_conservative(self):
         self.assertEqual(waipa_callsign_candidates("YB6A"), {"AC"})

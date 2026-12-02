@@ -4,7 +4,7 @@ Automatically download LoTW-confirmed QSOs, calculate satellite and regional-awa
 
 ## Badge contents
 
-The generated badge contains exactly ten metrics in three sections:
+The generated badge contains fifteen metrics in four sections:
 
 ### Satellite
 - **SAT DXCC** — unique, non-deleted DXCC entities among confirmed satellite QSOs.
@@ -23,6 +23,12 @@ All three regional award counters exclude terrestrial/HF non-satellite contacts.
 - **Total DXCC** — unique, non-deleted DXCC entities across all confirmed QSOs.
 - **Total IOTA** — unique IOTA references across all confirmed QSOs.
 - **Total QSOs** — unique LoTW-confirmed QSOs for the configured station callsign.
+
+### QSOs by mode
+- **SAT FM** and **SAT CW** — confirmed satellite QSOs using FM or CW respectively.
+- **FM**, **CW**, **DIG** — confirmed non-satellite QSOs using FM, CW or digital data modes respectively.
+- Digital QSOs use the LoTW DATA mode group when available, with MODE/SUBMODE/APP_LOTW_MODE fallbacks (e.g. FT8, FT4, RTTY). Digital voice is not automatically treated as data.
+- Other modes, including SSB and satellite digital contacts, remain in the overall totals but not in these five tiles. The JSON includes an other_mode_qsos count so the five displayed categories plus that remainder equal total_qsos.
 
 These are LoTW-confirmed contact summaries, not a statement that ARRL/JARL/IIHG has granted an award or award credit. WAIPA uses the 38-province boundary set in Look4Sat; the count represents mapped contact coverage, not official IIHG award approval.
 
