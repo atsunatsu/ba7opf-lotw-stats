@@ -13,3 +13,14 @@ The Look4Sat asset was derived from Indonesia GeoJSON & TopoJSON Maps (38 Provin
 - License: https://creativecommons.org/licenses/by/4.0/
 
 The data is used here to conservatively resolve LoTW-confirmed Indonesian station locations. The 38-province map reflects the current administrative map used by Look4Sat. It is not an official award-credit determination by IIHG.
+
+
+## WAPC and WAJA boundary data
+
+The WAPC and WAJA polygons in this repository are adapted from the Look4Sat award map assets:
+
+- WAPC: https://github.com/atsunatsu/Look4Sat/blob/main/feature/map/src/main/assets/awards/wapc.json
+- WAJA: https://github.com/atsunatsu/Look4Sat/blob/main/feature/map/src/main/assets/awards/waja.json
+- Project source and license: https://github.com/atsunatsu/Look4Sat
+
+The Python grid-to-region resolver and Indonesian WAIPA allocation logic are ports/adaptations of the corresponding Look4Sat implementation. These components are distributed under the GNU GPL v3; see the repository LICENSE file.
