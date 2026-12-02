@@ -804,6 +804,7 @@ def summarize_records(
     station_call: str,
     now: datetime | None = None,
     waipa_resolver: WaipaGridResolver | None = None,
+    waipa_manual_overrides: dict[str, str] | None = None,
 ) -> dict:
     """Calculate the ten displayed metrics from unique LoTW-confirmed QSOs."""
     unique_records: dict[tuple[str, ...], dict[str, str]] = {}
@@ -850,7 +851,11 @@ def summarize_records(
     }
 
     resolver = waipa_resolver or WaipaGridResolver()
-    manual_overrides = load_waipa_manual_overrides()
+    manual_overrides = (
+        waipa_manual_overrides
+        if waipa_manual_overrides is not None
+        else load_waipa_manual_overrides()
+    )
     waipa_provinces = {
         province
         for record, worked_grids in _waipa_qso_groups(confirmed)
