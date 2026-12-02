@@ -2,13 +2,11 @@ import unittest
 from datetime import datetime, timezone
 
 from src.lotw_stats import (
-    GridRegionResolver,
-    WAJA_DATA_PATH,
-    WAPC_DATA_PATH,
     WaipaGridResolver,
     parse_adif,
     summarize_records,
     waipa_callsign_candidates,
+    waipa_qso_key,
 )
 
 
@@ -122,45 +120,36 @@ class AdifParserTests(unittest.TestCase):
         self.assertEqual(stats["total_qsos"], 1)
         self.assertEqual(stats["total_dxcc"], 0)
 
-
-    def test_wapc_and_waja_resolve_from_loTW_grids(self):
-        wapc_resolver = GridRegionResolver(WAPC_DATA_PATH)
-        waja_resolver = GridRegionResolver(WAJA_DATA_PATH)
-        guangdong = wapc_resolver.region_by_code["GD"]
-        tokyo = waja_resolver.region_by_code["10"]
-        guangdong_grid = locator_from_coordinates(
-            guangdong["label_lon"], guangdong["label_lat"]
-        )
-        tokyo_grid = locator_from_coordinates(
-            tokyo["label_lon"], tokyo["label_lat"]
-        )
+    def test_wapc_and_waja_follow_look4sat_state_rules(self):
         records = [
             {
-                "STATION_CALLSIGN": "BA7OPF",
-                "CALL": "BA1ABC",
-                "QSO_DATE": "20261201",
-                "TIME_ON": "123456",
-                "BAND": "20M",
-                "QSL_RCVD": "Y",
-                "DXCC": "318",
-                "GRIDSQUARE": guangdong_grid,
+                "STATION_CALLSIGN": "BA7OPF", "CALL": "BA1ABC",
+                "QSO_DATE": "20261201", "TIME_ON": "123456",
+                "BAND": "20M", "QSL_RCVD": "Y", "DXCC": "318", "STATE": "GD",
             },
             {
-                "STATION_CALLSIGN": "BA7OPF",
-                "CALL": "JA1ABC",
-                "QSO_DATE": "20261201",
-                "TIME_ON": "130000",
-                "BAND": "20M",
-                "QSL_RCVD": "Y",
-                "DXCC": "339",
-                "GRIDSQUARE": tokyo_grid,
+                "STATION_CALLSIGN": "BA7OPF", "CALL": "JA1ABC",
+                "QSO_DATE": "20261201", "TIME_ON": "130000",
+                "BAND": "20M", "QSL_RCVD": "Y", "DXCC": "339", "STATE": "13",
+            },
+            {
+                "STATION_CALLSIGN": "BA7OPF", "CALL": "BA2ABC",
+                "QSO_DATE": "20261201", "TIME_ON": "131000",
+                "BAND": "20M", "QSL_RCVD": "Y", "DXCC": "318",
+                "GRIDSQUARE": "OL62AA",
+            },
+            {
+                "STATION_CALLSIGN": "BA7OPF", "CALL": "JA2ABC",
+                "QSO_DATE": "20261201", "TIME_ON": "132000",
+                "BAND": "20M", "QSL_RCVD": "Y", "DXCC": "339",
+                "GRIDSQUARE": "PM95AA",
             },
         ]
         stats = summarize_records(records, "BA7OPF")
         self.assertEqual(stats["wapc"], 1)
         self.assertEqual(stats["waja"], 1)
 
-    def test_waipa_excludes_vhf_satellite_contacts(self):
+    def test_waipa_uses_look4sat_state_even_on_satellite_band(self):
         records = [{
             "STATION_CALLSIGN": "BA7OPF",
             "CALL": "YB6ABC",
@@ -175,7 +164,61 @@ class AdifParserTests(unittest.TestCase):
         }]
         stats = summarize_records(records, "BA7OPF")
         self.assertEqual(stats["sat_qsos"], 1)
-        self.assertEqual(stats["waipa"], 0)
+        self.assertEqual(stats["waipa"], 1)
+
+    def test_waipa_uses_own_worked_grid_when_other_grid_is_missing(self):
+        resolver = WaipaGridResolver()
+        aceh = resolver.region_by_code["AC"]
+        locator = locator_from_coordinates(aceh["label_lon"], aceh["label_lat"])
+        records = [{
+            "STATION_CALLSIGN": "BA7OPF",
+            "CALL": "YB9U",  # Multiple IIHG allocations; the grid must resolve it.
+            "QSO_DATE": "20261201",
+            "TIME_ON": "123456",
+            "BAND": "20M",
+            "MODE": "SSB",
+            "QSL_RCVD": "Y",
+            "DXCC": "327",
+            "MY_GRIDSQUARE": locator[:4],
+        }]
+        stats = summarize_records(records, "BA7OPF")
+        self.assertEqual(stats["waipa"], 1)
+        self.assertEqual(stats["waipa_provinces"], ["AC"])
+
+    def test_waipa_iota_is_used_after_fine_grid_check(self):
+        records = [{
+            "STATION_CALLSIGN": "BA7OPF",
+            "CALL": "YB9U",
+            "QSO_DATE": "20261201",
+            "TIME_ON": "123456",
+            "BAND": "20M",
+            "MODE": "SSB",
+            "QSL_RCVD": "Y",
+            "DXCC": "327",
+            "IOTA": "OC-270",
+        }]
+        stats = summarize_records(records, "BA7OPF")
+        self.assertEqual(stats["waipa_provinces"], ["AC"])
+
+    def test_waipa_manual_override_uses_look4sat_qso_fingerprint(self):
+        record = {
+            "STATION_CALLSIGN": "BA7OPF",
+            "CALL": "YB9U",
+            "QSO_DATE": "20261201",
+            "TIME_ON": "123456",
+            "BAND": "20M",
+            "MODE": "SSB",
+            "QSL_RCVD": "Y",
+            "DXCC": "327",
+        }
+        key = waipa_qso_key(record)
+        self.assertIsNotNone(key)
+        stats = summarize_records(
+            [record],
+            "BA7OPF",
+            waipa_manual_overrides={key: "AC"},
+        )
+        self.assertEqual(stats["waipa_provinces"], ["AC"])
 
     def test_waipa_callsign_fallback_is_conservative(self):
         self.assertEqual(waipa_callsign_candidates("YB6A"), {"AC"})
