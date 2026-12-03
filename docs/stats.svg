@@ -4,19 +4,19 @@
 <text x="48" y="75" font-family="DejaVu Sans,Arial,sans-serif" font-size="43" font-weight="700" fill="#f1f7ff">BA7OPF</text>
 <text x="50" y="105" font-family="DejaVu Sans,Arial,sans-serif" font-size="17" fill="#81b1e0">AMATEUR RADIO · LoTW CONFIRMED</text>
 <text x="835" y="58" font-family="DejaVu Sans,Arial,sans-serif" font-size="15" font-weight="700" fill="#7d95b3">LAST UPDATED</text>
-<text x="835" y="87" font-family="DejaVu Sans,Arial,sans-serif" font-size="16" fill="#dee8f5">2026-12-02 12:41 CST</text>
+<text x="835" y="87" font-family="DejaVu Sans,Arial,sans-serif" font-size="16" fill="#dee8f5">2026-12-03 23:17 CST</text>
 <text x="48" y="142" font-family="DejaVu Sans,Arial,sans-serif" font-size="16" font-weight="700" fill="#f2c269">SATELLITE</text>
 <rect x="48" y="151" width="268" height="94" rx="16" fill="#162740" stroke="#2b4260"/>
 <text x="68" y="200" font-family="DejaVu Sans,Arial,sans-serif" font-size="36" font-weight="700" fill="#f7faff">14</text>
 <text x="69" y="228" font-family="DejaVu Sans,Arial,sans-serif" font-size="15" font-weight="700" fill="#8eaecd">SAT DXCC</text>
 <rect x="332" y="151" width="268" height="94" rx="16" fill="#162740" stroke="#2b4260"/>
-<text x="352" y="200" font-family="DejaVu Sans,Arial,sans-serif" font-size="36" font-weight="700" fill="#f7faff">223</text>
+<text x="352" y="200" font-family="DejaVu Sans,Arial,sans-serif" font-size="36" font-weight="700" fill="#f7faff">224</text>
 <text x="353" y="228" font-family="DejaVu Sans,Arial,sans-serif" font-size="15" font-weight="700" fill="#8eaecd">SAT VUCC</text>
 <rect x="616" y="151" width="268" height="94" rx="16" fill="#162740" stroke="#2b4260"/>
-<text x="636" y="200" font-family="DejaVu Sans,Arial,sans-serif" font-size="36" font-weight="700" fill="#f7faff">19</text>
+<text x="636" y="200" font-family="DejaVu Sans,Arial,sans-serif" font-size="36" font-weight="700" fill="#f7faff">20</text>
 <text x="637" y="228" font-family="DejaVu Sans,Arial,sans-serif" font-size="15" font-weight="700" fill="#8eaecd">SAT IOTA</text>
 <rect x="900" y="151" width="268" height="94" rx="16" fill="#162740" stroke="#2b4260"/>
-<text x="920" y="200" font-family="DejaVu Sans,Arial,sans-serif" font-size="36" font-weight="700" fill="#f7faff">633</text>
+<text x="920" y="200" font-family="DejaVu Sans,Arial,sans-serif" font-size="36" font-weight="700" fill="#f7faff">635</text>
 <text x="921" y="228" font-family="DejaVu Sans,Arial,sans-serif" font-size="15" font-weight="700" fill="#8eaecd">SAT QSOs</text>
 <text x="48" y="294" font-family="DejaVu Sans,Arial,sans-serif" font-size="16" font-weight="700" fill="#f2c269">SATELLITE REGIONAL AWARDS</text>
 <rect x="48" y="303" width="352" height="94" rx="16" fill="#162740" stroke="#2b4260"/>
@@ -33,17 +33,17 @@
 <text x="68" y="504" font-family="DejaVu Sans,Arial,sans-serif" font-size="36" font-weight="700" fill="#f7faff">16</text>
 <text x="69" y="532" font-family="DejaVu Sans,Arial,sans-serif" font-size="15" font-weight="700" fill="#8eaecd">TOTAL DXCC</text>
 <rect x="424" y="455" width="352" height="94" rx="16" fill="#162740" stroke="#2b4260"/>
-<text x="444" y="504" font-family="DejaVu Sans,Arial,sans-serif" font-size="36" font-weight="700" fill="#f7faff">20</text>
+<text x="444" y="504" font-family="DejaVu Sans,Arial,sans-serif" font-size="36" font-weight="700" fill="#f7faff">21</text>
 <text x="445" y="532" font-family="DejaVu Sans,Arial,sans-serif" font-size="15" font-weight="700" fill="#8eaecd">TOTAL IOTA</text>
 <rect x="800" y="455" width="352" height="94" rx="16" fill="#162740" stroke="#2b4260"/>
-<text x="820" y="504" font-family="DejaVu Sans,Arial,sans-serif" font-size="36" font-weight="700" fill="#f7faff">655</text>
+<text x="820" y="504" font-family="DejaVu Sans,Arial,sans-serif" font-size="36" font-weight="700" fill="#f7faff">657</text>
 <text x="821" y="532" font-family="DejaVu Sans,Arial,sans-serif" font-size="15" font-weight="700" fill="#8eaecd">TOTAL QSOs</text>
 <text x="48" y="598" font-family="DejaVu Sans,Arial,sans-serif" font-size="16" font-weight="700" fill="#f2c269">QSOs BY MODE</text>
 <rect x="48" y="607" width="208" height="94" rx="16" fill="#162740" stroke="#2b4260"/>
-<text x="68" y="656" font-family="DejaVu Sans,Arial,sans-serif" font-size="36" font-weight="700" fill="#f7faff">492</text>
+<text x="68" y="656" font-family="DejaVu Sans,Arial,sans-serif" font-size="36" font-weight="700" fill="#f7faff">493</text>
 <text x="69" y="684" font-family="DejaVu Sans,Arial,sans-serif" font-size="15" font-weight="700" fill="#8eaecd">SAT FM</text>
 <rect x="272" y="607" width="208" height="94" rx="16" fill="#162740" stroke="#2b4260"/>
-<text x="292" y="656" font-family="DejaVu Sans,Arial,sans-serif" font-size="36" font-weight="700" fill="#f7faff">141</text>
+<text x="292" y="656" font-family="DejaVu Sans,Arial,sans-serif" font-size="36" font-weight="700" fill="#f7faff">142</text>
 <text x="293" y="684" font-family="DejaVu Sans,Arial,sans-serif" font-size="15" font-weight="700" fill="#8eaecd">SAT CW</text>
 <rect x="496" y="607" width="208" height="94" rx="16" fill="#162740" stroke="#2b4260"/>
 <text x="516" y="656" font-family="DejaVu Sans,Arial,sans-serif" font-size="36" font-weight="700" fill="#f7faff">1</text>
