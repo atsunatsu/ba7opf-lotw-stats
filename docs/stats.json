@@ -1,12 +1,12 @@
 {
   "station_callsign": "BA7OPF",
   "source": "LoTW",
-  "generated_at_utc": "2026-12-27T03:53:28Z",
-  "generated_at_local": "2026-12-27 03:53 CST",
+  "generated_at_utc": "2026-12-28T04:19:05Z",
+  "generated_at_local": "2026-12-28 04:19 CST",
   "sat_dxcc": 14,
   "sat_vucc": 229,
   "sat_iota": 20,
-  "sat_qsos": 651,
+  "sat_qsos": 652,
   "wapc": 33,
   "waja": 22,
   "waipa": 17,
@@ -16,8 +16,8 @@
   "waipa_target": 38,
   "total_dxcc": 16,
   "total_iota": 21,
-  "total_qsos": 673,
-  "sat_fm_qsos": 506,
+  "total_qsos": 674,
+  "sat_fm_qsos": 507,
   "sat_cw_qsos": 145,
   "fm_qsos": 1,
   "cw_qsos": 14,
@@ -371,7 +371,7 @@
     "YO"
   ],
   "waipa_diagnostics": {
-    "indonesian_qsos": 63,
+    "indonesian_qsos": 64,
     "unresolved_qsos": 1,
     "province_qso_counts": {
       "BA": 1,
@@ -387,7 +387,7 @@
       "PD": 2,
       "SA": 2,
       "SG": 1,
-      "SN": 4,
+      "SN": 5,
       "SS": 1,
       "SU": 2,
       "YO": 3
@@ -425,7 +425,7 @@
       "PD": 2,
       "SA": 2,
       "SG": 1,
-      "SN": 4,
+      "SN": 5,
       "SS": 1,
       "SU": 2,
       "YO": 3
